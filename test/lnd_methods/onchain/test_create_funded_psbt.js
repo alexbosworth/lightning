@@ -139,6 +139,36 @@ const tests = [
     error: [400, 'ExpectedKnownChangeFormatToFundPsbt'],
   },
   {
+    args: makeArgs({fee_mtokens_per_vbyte: 2500, fee_tokens_per_vbyte: 1}),
+    description: 'A fee rate in mtokens or in tokens is required, not both',
+    error: [400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: '2500'}),
+    description: 'A fee rate in mtokens is required to be a number',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 2.5}),
+    description: 'A fee rate in mtokens is required to be whole',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 0}),
+    description: 'A fee rate in mtokens is required to be above zero',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: -1}),
+    description: 'A fee rate in mtokens is required to be positive',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 2 ** 53}),
+    description: 'A fee rate in mtokens is required to be a safe integer',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
     args: makeArgs({lnd: undefined}),
     description: 'An LND object is required',
     error: [400, 'ExpectedAuthenticatedLndToCreateFundedPsbt'],
@@ -313,6 +343,48 @@ const tests = [
     description: 'A fractional fee rate is rounded up to a per kw fee rate',
     expected: makeExpected({}),
     requests: [makeRequest({sat_per_kw: 313, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: 8.06}),
+    description: 'Float noise does not round up a fractional fee rate',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 2015, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: 1.000000001}),
+    description: 'A tiny fraction of a fee rate is still rounded up',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 251, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: 0.000000001}),
+    description: 'A tiny fractional fee rate is rounded up to one per kw',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 1, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 2500}),
+    description: 'A fee rate in mtokens is sent as a per kw fee rate',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 625, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 1001}),
+    description: 'A fee rate in mtokens is rounded up to a per kw fee rate',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 251, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 1000}),
+    description: 'A fee rate in mtokens of whole tokens per kw is not rounded',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 250, target_conf: undefined})],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 2500, target_confirmations: 1}),
+    description: 'A fee rate in mtokens is used over a confirmation target',
+    expected: makeExpected({}),
+    requests: [makeRequest({sat_per_kw: 625, target_conf: undefined})],
   },
   {
     args: makeArgs({max_fee_ratio: 0.6}),

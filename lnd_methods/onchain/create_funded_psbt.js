@@ -17,11 +17,13 @@ const defaultChangeType = 'CHANGE_ADDRESS_TYPE_P2TR';
 const defaultConfirmationTarget = 6;
 const errorUnsupported = 'transaction template missing, need to specify either PSBT or raw TX template';
 const expirationAsDate = epoch => new Date(Number(epoch) * 1e3).toISOString();
+const {floor} = Math;
 const hasInputInfo = n => !!n.bip32_derivations || !!n.witness_utxo;
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
 const indexNotFound = -1;
 const {isArray} = Array;
 const {isBuffer} = Buffer;
+const isFeeMtokens = n => Number.isSafeInteger(n) && n > 0;
 const isFractional = n => Number.isFinite(n) && !Number.isInteger(n);
 const isKnownChangeFormat = format => !format || format === 'p2tr';
 const isLockExpiry = n => n === undefined || Date.parse(n) - Date.now() >= 1e3;
@@ -29,6 +31,7 @@ const isLockId = n => n === undefined || /^[0-9A-F]{64}$/i.test(n);
 const isMaxFeeRatio = n => n === undefined || (Number.isFinite(n) && n > 0);
 const isTaproot = script => /^5120[0-9a-f]{64}$/i.test(script);
 const method = 'fundPsbt';
+const mtokensPerVbyteInTokenPerKw = 4;
 const sighashAll = 1;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
 const txIdFromBuffer = buffer => buffer.slice().reverse().toString('hex');
@@ -54,8 +57,11 @@ const vbytesPerKw = 250;
   SIGHASH_ALL, since LND 0.21.4 and below otherwise sign them with an invalid
   sighash type
 
-  A fractional `fee_tokens_per_vbyte` is rounded up to whole tokens per 1000
-  weight units
+  `fee_mtokens_per_vbyte` is an alternative to `fee_tokens_per_vbyte`, only
+  one of them can be set
+
+  A fractional `fee_tokens_per_vbyte` or a `fee_mtokens_per_vbyte` is rounded
+  up to whole tokens per 1000 weight units
 
   `max_fee_ratio` is the highest fee to total output value ratio to allow.
   LND 0.21.4 and below use 0.2 when it is not set, and allow at most 1
@@ -70,11 +76,12 @@ const vbytesPerKw = 250;
 
   This method is not supported on LND 0.17.5 or below
 
-  `lock_expires_at`, `lock_id`, `max_fee_ratio` and a fractional
-  `fee_tokens_per_vbyte` are not supported on LND 0.18.5 or below
+  `lock_expires_at`, `lock_id`, `max_fee_ratio`, `fee_mtokens_per_vbyte` and a
+  fractional `fee_tokens_per_vbyte` are not supported on LND 0.18.5 or below
 
   {
     [change_format]: <Change Address Address Format String>
+    [fee_mtokens_per_vbyte]: <Chain Fee Millitokens Per Virtual Byte Number>
     [fee_tokens_per_vbyte]: <Chain Fee Tokens Per Virtual Byte Number>
     [inputs]: [{
       [bip32_derivations]: [{
@@ -132,6 +139,17 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedKnownChangeFormatToFundPsbt']);
         }
 
+        const feeMtokens = args.fee_mtokens_per_vbyte;
+        const feeTokens = args.fee_tokens_per_vbyte;
+
+        if (feeMtokens !== undefined && feeTokens !== undefined) {
+          return cbk([400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth']);
+        }
+
+        if (feeMtokens !== undefined && !isFeeMtokens(feeMtokens)) {
+          return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedAuthenticatedLndToCreateFundedPsbt']);
         }
@@ -166,9 +184,26 @@ module.exports = (args, cbk) => {
 
       // Determine the fee setting for the funded PSBT
       fee: ['validate', ({}, cbk) => {
+        // Exit early with a per kw fee rate when the rate is in millitokens
+        if (!!args.fee_mtokens_per_vbyte) {
+          const mtokens = args.fee_mtokens_per_vbyte;
+
+          // One token per kw is 4 mtokens per vbyte, round up to whole tokens
+          const perKw = ceil(mtokens / mtokensPerVbyteInTokenPerKw);
+
+          return cbk(null, {fee_tokens_per_kw: perKw});
+        }
+
         // Exit early with a per kw fee rate when the rate is fractional
         if (isFractional(args.fee_tokens_per_vbyte)) {
-          const tokensPerKw = ceil(args.fee_tokens_per_vbyte * vbytesPerKw);
+          const rate = args.fee_tokens_per_vbyte;
+
+          const perKw = rate * vbytesPerKw;
+
+          // Float noise can lift a rate that is whole per kw above its value
+          const isWholePerKw = floor(perKw) / vbytesPerKw === rate;
+
+          const tokensPerKw = isWholePerKw ? floor(perKw) : ceil(perKw);
 
           return cbk(null, {fee_tokens_per_kw: tokensPerKw});
         }

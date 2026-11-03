@@ -2,12 +2,22 @@ import type {
   AuthenticatedLightningArgs,
   AuthenticatedLightningMethod,
 } from '../../typescript';
+import type {MergeExclusive} from 'type-fest';
 
-export type CreateFundedPsbtArgs = AuthenticatedLightningArgs<{
+type FeeRate = MergeExclusive<
+  {
+    /** Chain Fee Millitokens Per Virtual Byte Number */
+    fee_mtokens_per_vbyte?: number;
+  },
+  {
+    /** Chain Fee Tokens Per Virtual Byte Number */
+    fee_tokens_per_vbyte?: number;
+  }
+>;
+
+export type CreateFundedPsbtArgs = AuthenticatedLightningArgs<FeeRate & {
   /** Change Address Address Format String */
   change_format?: 'p2tr';
-  /** Chain Fee Tokens Per Virtual Byte Number */
-  fee_tokens_per_vbyte?: number;
   inputs?: Array<{
     bip32_derivations?: Array<{
       /** Public Key Fingerprint Hex String */
@@ -100,8 +110,11 @@ export interface CreateFundedPsbtResult {
  * SIGHASH_ALL, since LND 0.21.4 and below otherwise sign them with an invalid
  * sighash type
  *
- * A fractional `fee_tokens_per_vbyte` is rounded up to whole tokens per 1000
- * weight units
+ * `fee_mtokens_per_vbyte` is an alternative to `fee_tokens_per_vbyte`, only
+ * one of them can be set
+ *
+ * A fractional `fee_tokens_per_vbyte` or a `fee_mtokens_per_vbyte` is rounded
+ * up to whole tokens per 1000 weight units
  *
  * `max_fee_ratio` is the highest fee to total output value ratio to allow.
  * LND 0.21.4 and below use 0.2 when it is not set, and allow at most 1
@@ -116,8 +129,8 @@ export interface CreateFundedPsbtResult {
  *
  * This method is not supported on LND 0.17.5 or below
  *
- * `lock_expires_at`, `lock_id`, `max_fee_ratio` and a fractional
- * `fee_tokens_per_vbyte` are not supported on LND 0.18.5 or below
+ * `lock_expires_at`, `lock_id`, `max_fee_ratio`, `fee_mtokens_per_vbyte` and a
+ * fractional `fee_tokens_per_vbyte` are not supported on LND 0.18.5 or below
  */
 export const createFundedPsbt: AuthenticatedLightningMethod<
   CreateFundedPsbtArgs,

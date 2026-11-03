@@ -206,7 +206,7 @@
     "type": "router"
   },
   "getForwardingReputations": {
-    "method": "QueryProbability",
+    "method": "QueryMissionControl",
     "type": "router"
   },
   "getForwards": {
@@ -292,16 +292,8 @@
     "methods": ["DeriveKey", "DeriveNextKey"],
     "type": "wallet"
   },
-  "getPublicKey": {
-    "methods": ["DeriveKey", "DeriveNextKey"],
-    "type": "wallet"
-  },
   "getRouteConfidence": {
-    "depends_on": [
-      "getForwardingConfidence",
-      "getForwardingReputations",
-      "getIdentity"
-    ]
+    "depends_on": ["getForwardingConfidence", "getIdentity"]
   },
   "getRouteThroughHops": {
     "method": "BuildRoute",

@@ -1,13 +1,16 @@
 const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
+const {status} = require('@grpc/grpc-js');
 
 const {isLnd} = require('./../../lnd_requests');
 
 const {ceil} = Math;
 const confidenceDenominator = 1e6;
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const isProbability = n => Number.isFinite(n) && n >= 0 && n <= 1;
 const method = 'queryProbability';
 const type = 'router';
+const unimplementedCode = status.UNIMPLEMENTED;
 const unimplementedError = 'unknown service routerrpc.Router';
 
 /** Get the confidence in being able to send between a direct pair of nodes
@@ -58,6 +61,12 @@ module.exports = ({from, lnd, mtokens, to}, cbk) => {
           to_node: hexAsBuffer(to),
         },
         (err, res) => {
+          // Exit early when LND does not implement the probability method
+          if (!!err && err.code === unimplementedCode) {
+            return cbk([501, 'QueryProbabilityNotImplemented']);
+          }
+
+          // Exit early when LND is not built with the router service
           if (!!err && err.details === unimplementedError) {
             return cbk([501, 'QueryProbabilityNotImplemented']);
           }
@@ -74,7 +83,7 @@ module.exports = ({from, lnd, mtokens, to}, cbk) => {
             return cbk([503, 'ExpectedHistoryFromQueryProbability']);
           }
 
-          if (res.probability === undefined) {
+          if (!isProbability(res.probability)) {
             return cbk([503, 'ExpectedProbabilityInQueryProbabilityResult']);
           }
 

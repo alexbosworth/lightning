@@ -64,6 +64,15 @@ const tests = [
     error: [501, 'QueryProbabilityNotImplemented'],
   },
   {
+    args: makeArgs({
+      lnd: makeLnd({
+        err: {code: 12, details: 'method QueryProbability not implemented'},
+      }),
+    }),
+    description: 'An unimplemented method error is returned',
+    error: [501, 'QueryProbabilityNotImplemented'],
+  },
+  {
     args: makeArgs({lnd: makeLnd({err: 'err'})}),
     description: 'An unknown service error is returned',
     error: [503, 'UnexpectedErrorFromQueryProbability', {err: 'err'}],
@@ -84,9 +93,39 @@ const tests = [
     error: [503, 'ExpectedProbabilityInQueryProbabilityResult'],
   },
   {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: NaN}})}),
+    description: 'A probability is expected to be a number',
+    error: [503, 'ExpectedProbabilityInQueryProbabilityResult'],
+  },
+  {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: Infinity}})}),
+    description: 'A probability is expected to be finite',
+    error: [503, 'ExpectedProbabilityInQueryProbabilityResult'],
+  },
+  {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: -0.5}})}),
+    description: 'A probability is expected to not be negative',
+    error: [503, 'ExpectedProbabilityInQueryProbabilityResult'],
+  },
+  {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: 1.5}})}),
+    description: 'A probability is expected to not exceed one',
+    error: [503, 'ExpectedProbabilityInQueryProbabilityResult'],
+  },
+  {
     args: makeArgs({}),
     description: 'Forwarding confidence is returned',
     expected: {confidence: 500000},
+  },
+  {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: 0}})}),
+    description: 'A zero probability is no forwarding confidence',
+    expected: {confidence: 0},
+  },
+  {
+    args: makeArgs({lnd: makeLnd({res: {history: {}, probability: 1}})}),
+    description: 'A certain probability is full forwarding confidence',
+    expected: {confidence: 1000000},
   },
 ];
 

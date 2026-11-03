@@ -1,19 +1,27 @@
 const asyncAuto = require('async/auto');
-const asyncReduce = require('async/reduce');
+const asyncMapSeries = require('async/mapSeries');
 const {returnResult} = require('asyncjs-util');
 
 const getForwardingConfidence = require('./../offchain/get_forwarding_confidence');
-const getForwardingReputations = require('./../offchain/get_forwarding_reputations');
 const getIdentity = require('./../info/get_identity');
+const {isLnd} = require('./../../lnd_requests');
 
-const combine = (a, b) => Math.round(a / 1e6 * b / 1e6);
-const decBase = 10;
 const defaultOdds = 950000;
-const fullConfidence = 1e6;
 const {isArray} = Array;
+const method = 'queryProbability';
 const notFoundIndex = -1;
 const oddsDenominator = BigInt(1e6);
+const two = BigInt(2);
+const type = 'router';
 const unimplemented = 'QueryProbabilityNotImplemented';
+
+// Multiply the odds of every hop exactly, rounding once to a whole score
+const combine = odds => {
+  const denominator = odds.reduce(sum => sum * oddsDenominator, BigInt(1));
+  const numerator = odds.reduce((sum, n) => sum * BigInt(n), oddsDenominator);
+
+  return Number((numerator * two + denominator) / (denominator * two));
+};
 
 /** Get confidence of successfully routing a payment to a destination
 
@@ -48,13 +56,12 @@ module.exports = ({from, hops, lnd}, cbk) => {
           return cbk([400, 'ExpectedHopsWithEdges']);
         }
 
+        if (!isLnd({lnd, method, type})) {
+          return cbk([400, 'ExpectedAuthenticatedLndToGetRouteConfidence']);
+        }
+
         return cbk();
       },
-
-      // Get reputations
-      getReputations: ['validate', ({}, cbk) => {
-        return getForwardingReputations({lnd}, cbk);
-      }],
 
       // Source key
       source: ['validate', ({}, cbk) => {
@@ -65,31 +72,18 @@ module.exports = ({from, hops, lnd}, cbk) => {
         return getIdentity({lnd}, cbk);
       }],
 
-      // Forwarding edges
-      forwarding: ['source', ({source}, cbk) => {
-        const forwarding = hops.slice().map((hop, i) => {
-          return {
-            channel: hop.channel,
-            forward_mtokens: hop.forward_mtokens,
-            from_public_key: !i ? source.public_key : hops[i - 1].public_key,
-            to_public_key: hops[i].public_key,
-          };
-        });
-
-        return cbk(null, forwarding.filter(n => !!n.from_public_key));
+      // Pairs of nodes that forward along the route
+      pairs: ['source', ({source}, cbk) => {
+        return cbk(null, hops.map((hop, i) => ({
+          from: !i ? source.public_key : hops[i - 1].public_key,
+          mtokens: hop.forward_mtokens,
+          to: hop.public_key,
+        })));
       }],
 
-      // Get all confidence scores
-      getScores: ['source', ({source}, cbk) => {
-        const pairs = hops.slice().map((hop, i) => {
-          return {
-            from: !i ? source.public_key : hops[i - 1].public_key,
-            mtokens: hop.forward_mtokens,
-            to: hops[i].public_key,
-          };
-        });
-
-        return asyncReduce(pairs, fullConfidence, (confidence, pair, cbk) => {
+      // Get the odds of forwarding between each pair along the route
+      odds: ['pairs', ({pairs}, cbk) => {
+        return asyncMapSeries(pairs, (pair, cbk) => {
           return getForwardingConfidence({
             lnd,
             from: pair.from,
@@ -101,67 +95,28 @@ module.exports = ({from, hops, lnd}, cbk) => {
               return cbk(err);
             }
 
-            return cbk(null, combine(res.confidence, confidence));
+            return cbk(null, res.confidence);
           });
         },
-        (err, confidence) => {
-          if (!!err) {
-            const [, message] = err;
-
-            return message === unimplemented ? cbk() : cbk(err);
+        (err, odds) => {
+          // Exit early with default odds when LND cannot query probability
+          if (!!err && err[1] === unimplemented) {
+            return cbk(null, pairs.map(() => defaultOdds));
           }
 
-          return cbk(null, {confidence});
+          if (!!err) {
+            return cbk(err);
+          }
+
+          return cbk(null, odds);
         });
       }],
 
-      // Relevant channels
-      odds: [
-        'forwarding',
-        'getReputations',
-        'getScores',
-        ({forwarding, getReputations, getScores}, cbk) =>
-      {
-        const odds = forwarding.map(forward => {
-          const forwardMtokens = BigInt(forward.forward_mtokens);
-
-          const forwardingNode = getReputations.nodes
-            .find(node => node.public_key === forward.from_public_key);
-
-          // Exit early with default odds when node has no reputation at all
-          if (!forwardingNode) {
-            return defaultOdds;
-          }
-
-          const forwardingPeer = forwardingNode.peers
-            .find(peer => peer.to_public_key === forward.to_public_key);
-
-          const forwarding = forwardingPeer;
-
-          // Exit early with general node odds when no chan reputation exists
-          if (!forwarding) {
-            return forwardingNode.confidence || defaultOdds;
-          }
-
-          // Exit early with default odds when reputation is not relevant
-          if (forwardMtokens < BigInt(forwarding.min_relevant_tokens || '0')) {
-            return forwardingNode.confidence;
-          }
-
-          return forwarding.confidence;
-        });
-
-        const totalDenominator = odds.slice(1)
-          .reduce((sum, n) => sum * oddsDenominator, BigInt('1'));
-
-        const totalOdds = odds
-          .reduce((sum, n) => sum * BigInt(n || '0'), BigInt('1'));
-
-        const successOdds = (totalOdds / totalDenominator).toString();
-
-        return cbk(null, {confidence: parseInt(successOdds, decBase)});
+      // Combine the odds of every hop into a single confidence score
+      confidence: ['odds', ({odds}, cbk) => {
+        return cbk(null, {confidence: combine(odds)});
       }],
     },
-    returnResult({reject, resolve, of: 'odds'}, cbk));
+    returnResult({reject, resolve, of: 'confidence'}, cbk));
   });
 };
