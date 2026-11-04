@@ -37,8 +37,10 @@ const makeArgs = overrides => {
 
 const makeExpected = overrides => {
   const expected = {
+    anchor_tokens: undefined,
     capacity: 1,
     close_balance_spent_by: undefined,
+    close_balance_tokens: undefined,
     close_balance_vout: undefined,
     close_confirm_height: 1,
     close_payments: [{
@@ -128,6 +130,40 @@ const tests = [
     args: makeArgs({}),
     description: 'Local channel closed mapped to closed channel',
     expected: makeExpected({}),
+  },
+  {
+    args: makeArgs({
+      resolutions: [
+        {
+          amount_sat: '1',
+          outcome: 'CLAIMED',
+          outpoint: {
+            output_index: 0,
+            txid_str: Buffer.alloc(32).toString('hex'),
+          },
+          resolution_type: 'ANCHOR',
+          sweep_txid: Buffer.alloc(32, 1).toString('hex'),
+        },
+        {
+          amount_sat: '2',
+          outcome: 'CLAIMED',
+          outpoint: {
+            output_index: 1,
+            txid_str: Buffer.alloc(32).toString('hex'),
+          },
+          resolution_type: 'COMMIT',
+          sweep_txid: Buffer.alloc(32, 1).toString('hex'),
+        },
+      ],
+    }),
+    description: 'Anchor and balance resolutions map to resolved values',
+    expected: makeExpected({
+      anchor_tokens: 1,
+      close_balance_spent_by: Buffer.alloc(32, 1).toString('hex'),
+      close_balance_tokens: 2,
+      close_balance_vout: 1,
+      close_payments: [],
+    }),
   },
   {
     args: makeArgs({

@@ -34,9 +34,11 @@ const outpointSeparator = ':';
       [anchor_is_confirmed]: <Anchor Sweep Confirmed Bool>
       [anchor_is_pending]: <Anchor Sweep Pending Confirmation Bool>
       [anchor_spent_by]: <Anchor Sweep Transaction Id Hex String>
+      [anchor_tokens]: <Anchor Output Value Tokens Number>
       [anchor_vout]: <Anchor Output Index Number>
       capacity: <Closed Channel Capacity Tokens Number>
       [close_balance_spent_by]: <Channel Balance Output Spent By Tx Id String>
+      [close_balance_tokens]: <Channel Balance Output Value Tokens Number>
       [close_balance_vout]: <Channel Balance Close Tx Output Index Number>
       [close_confirm_height]: <Channel Close Confirmation Height Number>
       close_payments: [{
@@ -200,9 +202,11 @@ module.exports = (args, cbk) => {
             anchor_is_confirmed: anchor.is_confirmed,
             anchor_is_pending: anchor.is_pending,
             anchor_spent_by: anchor.spent_by,
+            anchor_tokens: anchor.tokens,
             anchor_vout: anchor.transaction_vout,
             capacity: Number(chan.capacity),
             close_balance_spent_by: balance.spent_by,
+            close_balance_tokens: balance.tokens,
             close_balance_vout: balance.transaction_vout,
             close_confirm_height: height,
             close_payments: payments,

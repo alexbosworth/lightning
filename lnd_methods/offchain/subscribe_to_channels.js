@@ -11,6 +11,7 @@ const eventActive = 'channel_active_changed';
 const eventClosed = 'channel_closed';
 const eventOpen = 'channel_opened';
 const eventOpening = 'channel_opening';
+const eventResolved = 'channel_resolved';
 const method = 'subscribeChannelEvents';
 const shutDownMessage = 'Cancelled';
 const sumOf = arr => arr.reduce((sum, n) => sum + n, Number());
@@ -20,6 +21,7 @@ const updateInactive = 'inactive_channel';
 const updateClosed = 'closed_channel';
 const updateOpened = 'open_channel';
 const updateOpening = 'pending_open_channel';
+const updateResolved = 'fully_resolved_channel';
 
 /** Subscribe to channel updates
 
@@ -32,6 +34,12 @@ const updateOpening = 'pending_open_channel';
   `is_trusted_funding`, `other_ids` are not supported on LND 0.15.0 and below
 
   `description` is not supported on LND 0.16.4 and below
+
+  `channel_closed` is emitted when the close transaction confirms, before
+  sweeps are reported: `close_balance_tokens` and other sweep details may be
+  absent until `channel_resolved` is emitted, and `anchor_tokens` is only
+  reported once the anchor output is swept. Use `getClosedChannels` to get the
+  final values after resolution.
 
   @throws
   <Error>
@@ -48,8 +56,10 @@ const updateOpening = 'pending_open_channel';
 
   @event 'channel_closed'
   {
+    [anchor_tokens]: <Anchor Output Value Tokens Number>
     capacity: <Closed Channel Capacity Tokens Number>
     [close_balance_spent_by]: <Channel Balance Output Spent By Tx Id String>
+    [close_balance_tokens]: <Channel Balance Output Value Tokens Number>
     [close_balance_vout]: <Channel Balance Close Tx Output Index Number>
     [close_confirm_height]: <Channel Close Confirmation Height Number>
     close_payments: [{
@@ -127,6 +137,12 @@ const updateOpening = 'pending_open_channel';
     transaction_id: <Blockchain Transaction Id Hex String>
     transaction_vout: <Blockchain Transaction Output Index Number>
   }
+
+  @event 'channel_resolved'
+  {
+    transaction_id: <Channel Funding Transaction Id Hex String>
+    transaction_vout: <Channel Funding Transaction Output Index Number>
+  }
 */
 module.exports = ({lnd}) => {
   if (!isLnd({lnd, method, type})) {
@@ -138,7 +154,13 @@ module.exports = ({lnd}) => {
 
   // Cancel the subscription when all listeners are removed
   eventEmitter.on('removeListener', () => {
-    const events = [eventActive, eventClosed, eventOpen, eventOpening];
+    const events = [
+      eventActive,
+      eventClosed,
+      eventOpen,
+      eventOpening,
+      eventResolved,
+    ];
 
     const listenerCounts = events.map(n => eventEmitter.listenerCount(n));
 
@@ -234,6 +256,17 @@ module.exports = ({lnd}) => {
           },
           emitter: eventEmitter,
           event: eventOpening,
+        });
+        break;
+
+      case updateResolved:
+        emitSubscriptionEvent({
+          data: {
+            transaction_id: rpcOutpointAsUpdate(details).transaction_id,
+            transaction_vout: rpcOutpointAsUpdate(details).transaction_vout,
+          },
+          emitter: eventEmitter,
+          event: eventResolved,
         });
         break;
 

@@ -11,6 +11,7 @@ const events = [
   'channel_closed',
   'channel_opened',
   'channel_opening',
+  'channel_resolved',
   'end',
   'error',
   'status',
@@ -110,6 +111,14 @@ const pendingOpen = {
   type: 'pending_open_channel',
 };
 
+const resolved = {
+  fully_resolved_channel: {
+    funding_txid_bytes: Buffer.alloc(32),
+    output_index: 0,
+  },
+  type: 'fully_resolved_channel',
+};
+
 const defaultStream = [
   ['data', {data: {}, type: 'data'}],
   ['data', active],
@@ -117,6 +126,7 @@ const defaultStream = [
   ['data', inactive],
   ['data', open],
   ['data', pendingOpen],
+  ['data', resolved],
   ['status', {status: 'status'}],
   ['end'],
   ['error', {details: 'Cancelled'}],
@@ -135,8 +145,10 @@ const happyEvents = [
   {
     event: 'channel_closed',
     data: {
+      anchor_tokens: undefined,
       capacity: 1,
       close_balance_spent_by: undefined,
+      close_balance_tokens: undefined,
       close_balance_vout: undefined,
       close_confirm_height: 1,
       close_payments: [],
@@ -219,6 +231,13 @@ const happyEvents = [
       transaction_vout: 0,
     },
   },
+  {
+    event: 'channel_resolved',
+    data: {
+      transaction_id: Buffer.alloc(32).toString('hex'),
+      transaction_vout: 0,
+    },
+  },
 ];
 
 const makeClosedStream = overrides => {
@@ -247,8 +266,10 @@ const makeClosedStream = overrides => {
 
 const makeClosedExpected = overrides => {
   const data = {
+    anchor_tokens: undefined,
     capacity: 1,
     close_balance_spent_by: undefined,
+    close_balance_tokens: undefined,
     close_balance_vout: undefined,
     close_confirm_height: 1,
     close_payments: [],
@@ -371,6 +392,58 @@ const tests = [
   },
   {
     args: {},
+    description: 'Force close event before sweep reports has no sweep values',
+    expected: makeClosedExpected({
+      anchor_tokens: undefined,
+      close_balance_spent_by: undefined,
+      close_balance_tokens: undefined,
+      close_balance_vout: undefined,
+      is_cooperative_close: false,
+      is_local_force_close: true,
+      is_partner_closed: false,
+    }),
+    stream: makeClosedStream({
+      close_initiator: 'INITIATOR_LOCAL',
+      close_type: 'LOCAL_FORCE_CLOSE',
+      resolutions: [],
+    }),
+  },
+  {
+    args: {},
+    description: 'Close event with sweep reports maps resolved output values',
+    expected: makeClosedExpected({
+      anchor_tokens: 1,
+      close_balance_spent_by: Buffer.alloc(32, 1).toString('hex'),
+      close_balance_tokens: 2,
+      close_balance_vout: 1,
+    }),
+    stream: makeClosedStream({
+      resolutions: [
+        {
+          amount_sat: '1',
+          outcome: 'CLAIMED',
+          outpoint: {
+            output_index: 0,
+            txid_str: Buffer.alloc(32).toString('hex'),
+          },
+          resolution_type: 'ANCHOR',
+          sweep_txid: Buffer.alloc(32, 1).toString('hex'),
+        },
+        {
+          amount_sat: '2',
+          outcome: 'CLAIMED',
+          outpoint: {
+            output_index: 1,
+            txid_str: Buffer.alloc(32).toString('hex'),
+          },
+          resolution_type: 'COMMIT',
+          sweep_txid: Buffer.alloc(32, 1).toString('hex'),
+        },
+      ],
+    }),
+  },
+  {
+    args: {},
     description: 'Stream errors are ignored without an error listener',
     expected: {cancels: ['cancel'], events: []},
     listening: [eventActive],
@@ -388,6 +461,7 @@ const tests = [
         listenerFailure,
         happyEvents[3],
         happyEvents[4],
+        happyEvents[5],
         {event: 'status', data: {status: 'status'}},
         {event: 'end', data: undefined},
         {event: 'error', data: {details: 'Cancelled'}},
@@ -404,6 +478,7 @@ const tests = [
       'channel_closed',
       'channel_opened',
       'channel_opening',
+      'channel_resolved',
       eventActive,
     ],
     stream: [],

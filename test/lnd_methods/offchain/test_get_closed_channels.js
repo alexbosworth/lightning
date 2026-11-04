@@ -46,10 +46,12 @@ const makeExpectedChannel = ({override}) => {
     anchor_is_confirmed: undefined,
     anchor_is_pending: undefined,
     anchor_spent_by: undefined,
+    anchor_tokens: undefined,
     anchor_vout: undefined,
     capacity: 1,
     close_balance_vout: undefined,
     close_balance_spent_by: undefined,
+    close_balance_tokens: undefined,
     close_confirm_height: 1,
     close_payments: [],
     close_transaction_id: '00',
@@ -298,7 +300,36 @@ const tests = [
           anchor_is_confirmed: true,
           anchor_is_pending: false,
           anchor_spent_by: Buffer.alloc(32, 1).toString('hex'),
+          anchor_tokens: 1,
           anchor_vout: 0,
+        }}),
+      ],
+    },
+  },
+  {
+    args: makeArgs({
+      override: {
+        lnd: makeLnd(null, {
+          resolutions: [{
+            amount_sat: '2',
+            outcome: 'CLAIMED',
+            outpoint: {
+              output_index: 1,
+              txid_str: Buffer.alloc(32).toString('hex'),
+            },
+            resolution_type: 'COMMIT',
+            sweep_txid: Buffer.alloc(32, 1).toString('hex'),
+          }],
+        }),
+      },
+    }),
+    description: 'Balance resolution maps to close balance details',
+    expected: {
+      channels: [
+        makeExpectedChannel({override: {
+          close_balance_spent_by: Buffer.alloc(32, 1).toString('hex'),
+          close_balance_tokens: 2,
+          close_balance_vout: 1,
         }}),
       ],
     },

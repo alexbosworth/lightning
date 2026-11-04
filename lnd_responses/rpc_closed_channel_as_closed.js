@@ -47,8 +47,10 @@ const remoteForceClose = 'REMOTE_FORCE_CLOSE';
 
   @returns
   {
+    [anchor_tokens]: <Anchor Output Value Tokens Number>
     capacity: <Closed Channel Capacity Tokens Number>
     [close_balance_spent_by]: <Channel Balance Output Spent By Tx Id String>
+    [close_balance_tokens]: <Channel Balance Output Value Tokens Number>
     [close_balance_vout]: <Channel Balance Close Tx Output Index Number>
     [close_confirm_height]: <Channel Close Confirmation Height Number>
     close_payments: [{
@@ -160,12 +162,15 @@ module.exports = chan => {
 
   const resolutions = (chan.resolutions || []).map(rpcResolutionAsResolution);
 
+  const {anchor} = resolutions.find(n => n.anchor) || {anchor: {}};
   const {balance} = resolutions.find(n => n.balance) || {balance: {}};
   const payments = resolutions.map(n => n.payment).filter(n => !!n);
 
   return {
+    anchor_tokens: anchor.tokens,
     capacity: Number(chan.capacity),
     close_balance_spent_by: balance.spent_by,
+    close_balance_tokens: balance.tokens,
     close_balance_vout: balance.transaction_vout,
     close_confirm_height: height,
     close_payments: payments,

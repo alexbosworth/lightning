@@ -10,10 +10,14 @@ export type SubscribeToChannelsChannelActiveChangedEvent = {
 };
 
 export type SubscribeToChannelsChannelClosedEvent = {
+  /** Anchor Output Value Tokens */
+  anchor_tokens?: number;
   /** Closed Channel Capacity Tokens */
   capacity: number;
   /** Channel Balance Output Spent By Tx Id */
   close_balance_spent_by?: string;
+  /** Channel Balance Output Value Tokens */
+  close_balance_tokens?: number;
   /** Channel Balance Close Tx Output Index */
   close_balance_vout?: number;
   /** Channel Close Confirmation Height */
@@ -152,11 +156,24 @@ export type SubscribeToChannelsChannelOpeningEvent = {
   transaction_vout: number;
 };
 
+export type SubscribeToChannelsChannelResolvedEvent = {
+  /** Channel Funding Transaction Id Hex */
+  transaction_id: string;
+  /** Channel Funding Transaction Output Index */
+  transaction_vout: number;
+};
+
 /**
  * Subscribe to channel updates
  *
  * Requires `offchain:read` permission
  *
  * `is_trusted_funding`, `other_ids` are not supported on LND 0.15.0 and below
+ *
+ * `channel_closed` is emitted when the close transaction confirms, before
+ * sweeps are reported: `close_balance_tokens` and other sweep details may be
+ * absent until `channel_resolved` is emitted, and `anchor_tokens` is only
+ * reported once the anchor output is swept. Use `getClosedChannels` to get the
+ * final values after resolution.
  */
 export const subscribeToChannels: AuthenticatedLightningSubscription;

@@ -22,6 +22,8 @@ export type GetClosedChannelsResult = {
     capacity: number;
     /** Channel Balance Output Spent By Tx Id */
     close_balance_spent_by?: string;
+    /** Channel Balance Output Value Tokens */
+    close_balance_tokens?: number;
     /** Channel Balance Close Tx Output Index */
     close_balance_vout?: number;
     close_payments: {
@@ -76,6 +78,8 @@ export type GetClosedChannelsResult = {
     transaction_vout: number;
     /** Anchor CPFP Transaction Id Hex */
     anchor_spent_by?: string,
+    /** Anchor Output Value Tokens */
+    anchor_tokens?: number,
     /** Our Close Transaction Anchor Output Index */
     anchor_vout?: number,
     /** Is Anchor CPFP Transaction Confirmed */

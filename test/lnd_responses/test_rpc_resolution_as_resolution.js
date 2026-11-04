@@ -109,6 +109,7 @@ const tests = [
     expected: {
       balance: {
         spent_by: Buffer.alloc(32, 1).toString('hex'),
+        tokens: 1,
         transaction_vout: 0,
       },
     },
@@ -121,6 +122,7 @@ const tests = [
         is_confirmed: true,
         is_pending: false,
         spent_by: Buffer.alloc(32, 1).toString('hex'),
+        tokens: 1,
         transaction_vout: 0,
       },
     },
@@ -133,6 +135,7 @@ const tests = [
         is_confirmed: true,
         is_pending: false,
         spent_by: undefined,
+        tokens: 1,
         transaction_vout: 0,
       },
     },

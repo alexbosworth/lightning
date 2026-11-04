@@ -26,10 +26,12 @@ const outpointSeparator = ':';
       is_confirmed: <Anchor Output Spend Is Confirmed Bool>
       is_pending: <Anchor Output Spend Is Pending Confirmation Bool>
       [spent_by]: <Sweep Transaction Id Hex String>
+      tokens: <Anchor Output Value Tokens Number>
       transaction_vout: <Anchor Output Index Number>
     }
     [balance]: {
       spent_by: <Close Transaction Spent By Transaction Id Hex String>
+      tokens: <Balance Output Value Tokens Number>
       transaction_vout: <Balance Spent By Transaction Output Index Number>
     }
     [payment]: {
@@ -84,6 +86,7 @@ module.exports = args => {
         is_confirmed: args.outcome === resolutionOutcomes.confirmed,
         is_pending: args.outcome === resolutionOutcomes.pending,
         spent_by: args.sweep_txid || undefined,
+        tokens: Number(args.amount_sat),
         transaction_vout: args.outpoint.output_index,
       },
     };
@@ -97,6 +100,7 @@ module.exports = args => {
     return {
       balance: {
         spent_by: args.sweep_txid,
+        tokens: Number(args.amount_sat),
         transaction_vout: args.outpoint.output_index,
       },
     };
