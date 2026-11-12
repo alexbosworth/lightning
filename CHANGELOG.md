@@ -1,5 +1,11 @@
 # Versions
 
+## 13.3.1
+
+- Add support for LND 0.21.8
+- Add support for LND 0.21.7
+- Add support for LND 0.20.8
+
 ## 13.3.0
 
 - `getClosedChannels`, `subscribeToChannels`: Add `anchor_tokens` and
