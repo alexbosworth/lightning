@@ -1,19 +1,64 @@
-const {deepStrictEqual} = require('node:assert').strict;
-const EventEmitter = require('events');
-const {rejects} = require('node:assert').strict;
-const {strictEqual} = require('node:assert').strict;
+const {deepStrictEqual} = require('node:assert/strict');
 const test = require('node:test');
-const {throws} = require('node:assert').strict;
+const {throws} = require('node:assert/strict');
 
 const {lookupInvoiceResponse} = require('./../fixtures');
 const {subscribeToInvoice} = require('./../../../');
+const {subscriptionEvents} = require('./../macros');
 
-const emitter = new EventEmitter();
+const events = ['end', 'error', 'invoice_updated', 'status'];
+const id = Buffer.alloc(32).toString('hex');
+const listenerFailure = {data: [503, 'ListenerFailure'], event: 'error'};
+const makeData = overrides => {
+  const data = lookupInvoiceResponse({});
 
-emitter.cancel = () => {};
+  // An invoice only has a settle index once its settlement is final
+  data.settle_index = '0';
 
-const makeLnd = ({err}) => {
-  return {invoices: {subscribeSingleInvoice: ({}) => emitter}};
+  Object.keys(overrides).forEach(k => data[k] = overrides[k]);
+
+  return data;
+};
+const makeLnd = stream => ({
+  invoices: {subscribeSingleInvoice: () => stream},
+});
+const makeUpdate = overrides => {
+  const data = {
+    id,
+    chain_address: undefined,
+    cltv_delta: 1,
+    confirmed_at: undefined,
+    confirmed_index: undefined,
+    confirming: 0,
+    confirming_mtokens: '0',
+    created_at: '1970-01-01T00:00:01.000Z',
+    description: '',
+    description_hash: undefined,
+    expires_at: '1970-01-01T00:00:02.000Z',
+    features: [],
+    held: 0,
+    held_mtokens: '0',
+    index: 1,
+    is_canceled: true,
+    is_confirmed: false,
+    is_confirming: undefined,
+    is_held: undefined,
+    is_private: false,
+    is_push: undefined,
+    is_secret_revealed: undefined,
+    mtokens: '1000',
+    payment: undefined,
+    payments: [],
+    received: 0,
+    received_mtokens: '0',
+    request: 'request',
+    secret: Buffer.alloc(32).toString('hex'),
+    tokens: 1,
+  };
+
+  Object.keys(overrides).forEach(k => data[k] = overrides[k]);
+
+  return {data, event: 'invoice_updated'};
 };
 
 const tests = [
@@ -28,120 +73,142 @@ const tests = [
     error: 'ExpectedIdOfInvoiceToSubscribeTo',
   },
   {
-    args: {id: '00'},
+    args: {id},
     description: 'LND is required to subscribe to an invoice',
     error: 'ExpectedInvoiceLndToSubscribeToSingleInvoice',
   },
   {
-    args: {id: '00', lnd: makeLnd({}), restart_delay_ms: 1},
-    description: 'An invoice is subscribed to',
-    expected: {
-      invoice: {
-        chain_address: undefined,
-        cltv_delta: 1,
-        confirmed_at: undefined,
-        confirmed_index: 1,
-        created_at: '1970-01-01T00:00:01.000Z',
-        description: '',
-        description_hash: undefined,
-        expires_at: '1970-01-01T00:00:02.000Z',
-        features: [],
-        id: '0000000000000000000000000000000000000000000000000000000000000000',
-        index: 1,
-        is_canceled: true,
-        is_confirmed: false,
-        is_held: undefined,
-        is_private: false,
-        is_push: undefined,
-        mtokens: '1000',
-        payment: undefined,
-        payments: [],
-        received: 0,
-        received_mtokens: '0',
-        request: 'request',
-        secret: '0000000000000000000000000000000000000000000000000000000000000000',
-        tokens: 1
-      },
-    },
+    args: {id, lnd: makeLnd({})},
+    description: 'A subscription that can be canceled is required',
+    error: 'ExpectedCancelMethodOnSingleInvoiceSubscriptionStream',
   },
   {
-    args: {added_after: 1, id: '00', lnd: makeLnd({}), restart_delay_ms: 1},
-    description: 'Subscribe to invoices with cursor',
+    args: {id},
+    description: 'Removing the last invoice listener cancels the stream',
+    expected: {cancels: ['cancel'], events: [{data: undefined, event: 'end'}]},
+    removing: ['error', 'invoice_updated'],
+    stream: [['end']],
+  },
+  {
+    args: {id},
+    description: 'Errors are returned',
+    expected: {events: [{data: 'err', event: 'error'}]},
+    stream: [['error', 'err']],
+  },
+  {
+    args: {id},
+    description: 'Stream errors are ignored without an error listener',
+    expected: {events: []},
+    listening: ['invoice_updated'],
+    stream: [['error', 'err']],
+  },
+  {
+    args: {id},
+    description: 'Invoice data is expected',
     expected: {
-      invoice: {
-        chain_address: undefined,
-        cltv_delta: 1,
-        confirmed_at: undefined,
-        confirmed_index: 1,
-        created_at: '1970-01-01T00:00:01.000Z',
-        description: '',
-        description_hash: undefined,
-        expires_at: '1970-01-01T00:00:02.000Z',
-        features: [],
-        id: '0000000000000000000000000000000000000000000000000000000000000000',
-        index: 1,
-        is_canceled: true,
-        is_confirmed: false,
-        is_held: undefined,
-        is_private: false,
-        is_push: undefined,
-        mtokens: '1000',
-        payment: undefined,
-        payments: [],
-        received: 0,
-        received_mtokens: '0',
-        request: 'request',
-        secret: '0000000000000000000000000000000000000000000000000000000000000000',
-        tokens: 1
-      },
+      events: [
+        {data: [503, 'ExpectedInvoiceCreationDateInResponse'], event: 'error'},
+      ],
     },
+    stream: [['data', {}]],
+  },
+  {
+    args: {id},
+    description: 'Invoice update emitted',
+    expected: {events: [makeUpdate({})]},
+    stream: [['data', makeData({})]],
+  },
+  {
+    args: {id},
+    description: 'A paid invoice is held, then confirming, then confirmed',
+    expected: {
+      events: [
+        makeUpdate({is_canceled: undefined, is_held: true}),
+        makeUpdate({
+          is_canceled: undefined,
+          is_confirming: true,
+          is_secret_revealed: true,
+        }),
+        makeUpdate({
+          confirmed_at: '1970-01-01T00:00:01.000Z',
+          confirmed_index: 1,
+          is_canceled: undefined,
+          is_confirmed: true,
+          is_secret_revealed: true,
+        }),
+      ],
+    },
+    stream: [
+      ['data', makeData({state: 'ACCEPTED'})],
+      ['data', makeData({preimage_released: true, state: 'PENDING_SETTLE'})],
+      ['data', makeData({
+        preimage_released: true,
+        settle_index: '1',
+        state: 'SETTLED',
+      })],
+    ],
+  },
+  {
+    args: {id},
+    description: 'A confirming invoice that fails to collect is canceled',
+    expected: {
+      events: [
+        makeUpdate({
+          is_canceled: undefined,
+          is_confirming: true,
+          is_secret_revealed: true,
+        }),
+        makeUpdate({is_secret_revealed: true}),
+      ],
+    },
+    stream: [
+      ['data', makeData({preimage_released: true, state: 'PENDING_SETTLE'})],
+      ['data', makeData({preimage_released: true})],
+    ],
+  },
+  {
+    args: {id},
+    description: 'A throwing listener is reported without ending the stream',
+    expected: {
+      events: [
+        makeUpdate({}),
+        listenerFailure,
+        makeUpdate({}),
+        listenerFailure,
+      ],
+    },
+    stream: [['data', makeData({})], ['data', makeData({})]],
+    throwing: ['invoice_updated'],
+  },
+  {
+    args: {id},
+    description: 'Status and end events are relayed',
+    expected: {
+      events: [
+        {data: 'status', event: 'status'},
+        {data: undefined, event: 'end'},
+      ],
+    },
+    stream: [['status', 'status'], ['end']],
   },
 ];
 
-tests.forEach(({args, description, error, expected}) => {
-  return test(description, (t, end) => {
+tests.forEach(({args, description, error, expected, ...scenario}) => {
+  return test(description, async () => {
     if (!!error) {
       throws(() => subscribeToInvoice(args), new Error(error), 'Got error');
-    } else {
-      let gotEnd;
-      let gotErr;
-      let gotErr2 = null;
-      let gotErr3;
-      let gotInvoice;
-      let gotStatus;
-      const sub = subscribeToInvoice(args);
 
-      sub.on('end', () => gotEnd = true);
-      sub.on('error', err => gotErr = err);
-      sub.on('invoice_updated', invoice => gotInvoice = invoice);
-      sub.on('status', status => gotStatus = status);
-
-      emitter.emit('end', {});
-      emitter.emit('error', new Error('error'));
-      emitter.emit('status', 'status');
-
-      sub.removeAllListeners('error');
-
-      emitter.emit('error', new Error('error'));
-
-      strictEqual(gotEnd, true, 'Got end event');
-      deepStrictEqual(gotErr, new Error('error'), 'Got expected error');
-      strictEqual(gotErr2, null, 'Did not get second error');
-      strictEqual(gotStatus, 'status', 'Got expected status');
-
-      sub.on('error', err => gotErr3 = err);
-
-      emitter.emit('data', {});
-
-      const invoiceError = 'ExpectedInvoiceCreationDateInResponse';
-
-      deepStrictEqual(gotErr3, [503, invoiceError], 'Got invoice update err');
-
-      emitter.emit('data', lookupInvoiceResponse({}));
-
-      deepStrictEqual(gotInvoice, expected.invoice, 'Got expected invoice');
+      return;
     }
 
-    return end();
+    const got = await subscriptionEvents({
+      events,
+      ...scenario,
+      subscribe: stream => subscribeToInvoice({...args, lnd: makeLnd(stream)}),
+    });
+
+    deepStrictEqual(got, {cancels: [], ...expected}, 'Got expected events');
+
+    return;
   });
 });

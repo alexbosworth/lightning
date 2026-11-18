@@ -1,5 +1,6 @@
 const EventEmitter = require('events');
 
+const {emitSubscriptionEvent} = require('./../../grpc');
 const {isLnd} = require('./../../lnd_requests');
 const {rpcInvoiceAsInvoice} = require('./../../lnd_responses');
 
@@ -12,7 +13,8 @@ const updateEvent = 'invoice_updated';
 
   Requires `invoices:read` permission
 
-  `payment` is not supported on LND 0.11.1 and below
+  `is_confirming` and `is_secret_revealed` are not supported on LND 0.21.8 and
+  below
 
   {
     id: <Invoice Payment Preimage Hash Hex String>
@@ -29,6 +31,8 @@ const updateEvent = 'invoice_updated';
   {
     chain_address: <Fallback Chain Address String>
     [confirmed_at]: <Settled at ISO 8601 Date String>
+    confirming: <Confirming Tokens Number>
+    confirming_mtokens: <Confirming Millitokens String>
     created_at: <ISO 8601 Date String>
     description: <Description String>
     description_hash: <Description Hash Hex String>
@@ -39,12 +43,16 @@ const updateEvent = 'invoice_updated';
       is_required: <Feature Support is Required To Pay Bool>
       type: <Feature Type String>
     }]
+    held: <Held Tokens Number>
+    held_mtokens: <Held Millitokens String>
     id: <Payment Hash String>
     [is_canceled]: <Invoice is Canceled Bool>
     is_confirmed: <Invoice is Confirmed Bool>
+    [is_confirming]: <Invoice is Pending Final Settlement Bool>
     [is_held]: <HTLC is Held Bool>
     is_private: <Invoice is Private Bool>
     [is_push]: <Invoice is Push Payment Bool>
+    [is_secret_revealed]: <LND Committed to Releasing Invoice Preimage Bool>
     mtokens: <Invoiced Millitokens String>
     [payment]: <Payment Identifying Secret Hex String>
     payments: [{
@@ -54,7 +62,9 @@ const updateEvent = 'invoice_updated';
       in_channel: <Incoming Payment Through Channel Id String>
       is_canceled: <Payment is Canceled Bool>
       is_confirmed: <Payment is Confirmed Bool>
+      is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
+      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>
@@ -94,7 +104,7 @@ module.exports = ({id, lnd}) => {
   // Cancel the subscription when all listeners are removed
   eventEmitter.on('removeListener', () => {
     // Exit early when there are still listeners
-    if (eventEmitter.listenerCount('invoice_updated')) {
+    if (!!eventEmitter.listenerCount(updateEvent)) {
       return;
     }
 
@@ -112,11 +122,13 @@ module.exports = ({id, lnd}) => {
     return eventEmitter.emit('error', err);
   };
 
-  const invoiceUpdated = invoice => eventEmitter.emit(updateEvent, invoice);
-
   subscription.on('data', invoice => {
     try {
-      return invoiceUpdated(rpcInvoiceAsInvoice(invoice));
+      return emitSubscriptionEvent({
+        data: rpcInvoiceAsInvoice(invoice),
+        emitter: eventEmitter,
+        event: updateEvent,
+      });
     } catch (err) {
       return errored([503, err.message]);
     }

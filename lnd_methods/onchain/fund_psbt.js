@@ -18,7 +18,7 @@ const method = 'fundPsbt';
 const notSupported = /unknown.*walletrpc.WalletKit/;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
 const type = 'wallet';
-const txIdFromBuffer = buffer => buffer.slice().reverse().toString('hex');
+const txIdFromBuffer = buffer => Buffer.from(buffer).reverse().toString('hex');
 
 /** Lock and optionally select inputs to a partially signed transaction
 

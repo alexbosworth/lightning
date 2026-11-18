@@ -1,4 +1,4 @@
-import {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from '../../typescript/merge_exclusive';
 
 export type ScriptFromChainAddressArgs = MergeExclusive<
   {

@@ -12,7 +12,10 @@ const multiChanBackup = {
 const singleChanBackups = {
   chan_backups: [{
     chan_backup: Buffer.from('00', 'hex'),
-    chan_point: {funding_txid_bytes: Buffer.alloc(32), output_index: 2},
+    chan_point: {
+      funding_txid_bytes: Buffer.from('0102', 'hex'),
+      output_index: 2,
+    },
   }],
 };
 
@@ -35,7 +38,7 @@ const tests = [
       backup: '03',
       channels: [{
         backup: '00',
-        transaction_id: Buffer.alloc(32).toString('hex'),
+        transaction_id: '0201',
         transaction_vout: 2,
       }],
     },

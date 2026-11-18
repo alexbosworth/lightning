@@ -2,7 +2,7 @@ const {channelTypes} = require('./constants');
 
 const bufferAsHex = buffer => buffer.toString('hex');
 const compressedPublicKeyLength = 33;
-const hashAsId = hash => hash.reverse().toString('hex');
+const hashAsId = hash => Buffer.from(hash).reverse().toString('hex');
 const {isBuffer} = Buffer;
 const millitokensAsTokens = mtokens => Number(BigInt(mtokens) / BigInt(1e3));
 const privateChannel = 1;

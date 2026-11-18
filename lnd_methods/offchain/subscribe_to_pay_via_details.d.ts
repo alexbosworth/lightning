@@ -1,4 +1,3 @@
-import {SetOptional} from 'type-fest';
 import {
   AuthenticatedLightningArgs,
   AuthenticatedLightningSubscription,
@@ -13,7 +12,8 @@ import {
 } from './subscribe_to_pay';
 
 export type SubscribeToPayViaDetailsArgs = AuthenticatedLightningArgs<
-  SetOptional<SubscribeToPayWithDestinationArgs, 'id'> &
+  Omit<SubscribeToPayWithDestinationArgs, 'id'> &
+    Partial<Pick<SubscribeToPayWithDestinationArgs, 'id'>> &
     SubscribeToPayOptionsArgs
 >;
 

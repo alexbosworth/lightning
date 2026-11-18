@@ -335,8 +335,8 @@ variables set:
     of changes to the public routing graph nodes and channels.
 - [subscribeToInvoice](https://github.com/alexbosworth/ln-service#subscribetoinvoice): Get notified
     of status updates for incoming payments.
-- [subscribeToInvoices](https://github.com/alexbosworth/ln-service#subscribetoinvoices): Get
-    notified of status updates on past created invoices.
+- [subscribeToInvoices](https://github.com/alexbosworth/ln-service#subscribetoinvoices):
+    Subscribe to newly added and settled invoices.
 - [subscribeToMessages](https://github.com/alexbosworth/ln-service#subscribetomessages):
     Listen for incoming network onion messages.
 - [subscribeToOpenRequests](https://github.com/alexbosworth/ln-service#subscribetoopenrequests):

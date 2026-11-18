@@ -88,7 +88,7 @@ module.exports = ({channel, failure, index, key, keys}) => {
     policy: !update ? null : policyFromChannelUpdate({key, keys, update}),
     timeout_height: failure.cltv_expiry || undefined,
     update: !update ? undefined : {
-      chain: update.chain_hash.reverse().toString('hex'),
+      chain: Buffer.from(update.chain_hash).reverse().toString('hex'),
       channel_flags : update.channel_flags,
       extra_opaque_data: update.extra_opaque_data.toString('hex'),
       message_flags: update.message_flags,

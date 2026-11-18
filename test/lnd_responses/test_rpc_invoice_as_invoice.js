@@ -4,6 +4,69 @@ const {throws} = require('node:assert').strict;
 
 const {rpcInvoiceAsInvoice} = require('./../../lnd_responses');
 
+const makeExpected = overrides => {
+  const expected = {
+    chain_address: 'address',
+    cltv_delta: 1,
+    confirmed_at: undefined,
+    confirmed_index: 1,
+    confirming: 0,
+    confirming_mtokens: '0',
+    created_at: '1970-01-01T00:00:01.000Z',
+    description: 'memo',
+    description_hash: Buffer.alloc(32).toString('hex'),
+    expires_at: '1970-01-01T00:00:02.000Z',
+    features: [{
+      bit: 1,
+      is_known: true,
+      is_required: false,
+      type: 'data_loss_protection',
+    }],
+    held: 0,
+    held_mtokens: '0',
+    id: Buffer.alloc(32).toString('hex'),
+    index: 1,
+    is_canceled: undefined,
+    is_confirmed: false,
+    is_confirming: undefined,
+    is_held: undefined,
+    is_private: true,
+    is_push: true,
+    is_secret_revealed: undefined,
+    mtokens: '1000',
+    payment: undefined,
+    payments: [makePayment({})],
+    received: 0,
+    received_mtokens: '0',
+    request: 'request',
+    secret: '0000000000000000000000000000000000000000000000000000000000000000',
+    tokens: 1,
+  };
+
+  Object.keys(overrides || {}).forEach(key => expected[key] = overrides[key]);
+
+  return expected;
+};
+
+const makeHtlc = overrides => {
+  const htlc = {
+    accept_height: 1,
+    accept_time: '1',
+    amt_msat: '1',
+    chan_id: '1',
+    custom_records: {'1': Buffer.alloc(32)},
+    expiry_height: 1,
+    htlc_index: '1',
+    mpp_total_amt_msat: '1',
+    resolve_time: '1',
+    state: 'STATE',
+  };
+
+  Object.keys(overrides).forEach(key => htlc[key] = overrides[key]);
+
+  return htlc;
+};
+
 const makeInput = overrides => {
   const response = {
     add_index: '1',
@@ -61,58 +124,29 @@ const makeInput = overrides => {
   return response;
 };
 
-
-const makeExpected = overrides => {
-  const expected = {
-    chain_address: 'address',
-    cltv_delta: 1,
+const makePayment = overrides => {
+  const payment = {
+    canceled_at: undefined,
     confirmed_at: undefined,
-    confirmed_index: 1,
     created_at: '1970-01-01T00:00:01.000Z',
-    description: 'memo',
-    description_hash: Buffer.alloc(32).toString('hex'),
-    expires_at: '1970-01-01T00:00:02.000Z',
-    features: [{
-      bit: 1,
-      is_known: true,
-      is_required: false,
-      type: 'data_loss_protection',
-    }],
-    id: Buffer.alloc(32).toString('hex'),
-    index: 1,
-    is_canceled: undefined,
+    created_height: 1,
+    in_channel: '0x0x1',
+    is_canceled: false,
     is_confirmed: false,
-    is_held: undefined,
-    is_private: true,
-    is_push: true,
-    mtokens: '1000',
-    payment: undefined,
-    payments: [{
-      canceled_at: undefined,
-      confirmed_at: undefined,
-      created_at: '1970-01-01T00:00:01.000Z',
-      created_height: 1,
-      in_channel: '0x0x1',
-      is_canceled: false,
-      is_confirmed: false,
-      is_held: false,
-      messages: [{type: '49', value: Buffer.alloc(32).toString('hex')}],
-      mtokens: '1',
-      pending_index: undefined,
-      timeout: 1,
-      tokens: 0,
-      total_mtokens: '1',
-    }],
-    received: 1,
-    received_mtokens: '1000',
-    request: 'request',
-    secret: '0000000000000000000000000000000000000000000000000000000000000000',
-    tokens: 1,
+    is_confirming: false,
+    is_held: false,
+    is_secret_revealed: false,
+    messages: [{type: '49', value: Buffer.alloc(32).toString('hex')}],
+    mtokens: '1',
+    pending_index: undefined,
+    timeout: 1,
+    tokens: 0,
+    total_mtokens: '1',
   };
 
-  Object.keys(overrides || {}).forEach(key => expected[key] = overrides[key]);
+  Object.keys(overrides).forEach(key => payment[key] = overrides[key]);
 
-  return expected;
+  return payment;
 };
 
 const tests = [
@@ -203,6 +237,22 @@ const tests = [
   },
   {
     args: makeInput({
+      amt_paid_msat: '2501',
+      amt_paid_sat: '2',
+      htlcs: [],
+      state: 'SETTLED',
+    }),
+    description: 'A settled invoice without HTLCs keeps its paid amount',
+    expected: makeExpected({
+      confirmed_at: '1970-01-01T00:00:01.000Z',
+      is_confirmed: true,
+      payments: [],
+      received: 2,
+      received_mtokens: '2501',
+    }),
+  },
+  {
+    args: makeInput({
       is_amp: true,
       is_keysend: false,
       payment_request: undefined,
@@ -212,6 +262,8 @@ const tests = [
     expected: makeExpected({
       confirmed_at: '1970-01-01T00:00:01.000Z',
       is_confirmed: true,
+      received: 1,
+      received_mtokens: '1000',
       request: undefined,
     }),
   },
@@ -249,6 +301,8 @@ const tests = [
       confirmed_index: 3,
       is_confirmed: true,
       is_push: undefined,
+      received: 1,
+      received_mtokens: '1000',
     }),
   },
   {
@@ -265,6 +319,8 @@ const tests = [
       confirmed_index: undefined,
       is_confirmed: true,
       is_push: undefined,
+      received: 1,
+      received_mtokens: '1000',
     }),
   },
   {
@@ -311,6 +367,8 @@ const tests = [
       chain_address: undefined,
       confirmed_index: undefined,
       description_hash: undefined,
+      received: 1,
+      received_mtokens: '1000',
       request: undefined,
     }),
   },
@@ -345,6 +403,216 @@ const tests = [
     }),
     description: 'HTLCs that were not accepted are ignored',
     expected: makeExpected({}),
+  },
+  {
+    args: makeInput({
+      amt_paid_msat: '0',
+      amt_paid_sat: '0',
+      htlcs: [makeHtlc({
+        amt_msat: '1100',
+        mpp_total_amt_msat: '2000',
+        resolve_time: '0',
+        state: 'ACCEPTED',
+      })],
+      settle_date: '0',
+      settle_index: '0',
+      state: 'OPEN',
+      value: '2',
+      value_msat: '2000',
+    }),
+    description: 'A partial payment on an open invoice has no held total',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      mtokens: '2000',
+      payments: [makePayment({
+        is_held: true,
+        mtokens: '1100',
+        pending_index: 1,
+        tokens: 1,
+        total_mtokens: '2000',
+      })],
+      tokens: 2,
+    }),
+  },
+  {
+    args: makeInput({
+      amt_paid_msat: '1101',
+      amt_paid_sat: '1',
+      htlcs: [
+        makeHtlc({amt_msat: '600', resolve_time: '0', state: 'ACCEPTED'}),
+        makeHtlc({
+          amt_msat: '501',
+          htlc_index: '2',
+          resolve_time: '0',
+          state: 'ACCEPTED',
+        }),
+      ],
+      settle_index: '0',
+      state: 'ACCEPTED',
+    }),
+    description: 'Accepted payments contribute only to the held amount',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      held: 1,
+      held_mtokens: '1101',
+      is_held: true,
+      payments: [
+        makePayment({is_held: true, mtokens: '600', pending_index: 1}),
+        makePayment({is_held: true, mtokens: '501', pending_index: 2}),
+      ],
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [makeHtlc({
+        amt_msat: '1250',
+        resolve_time: '0',
+        state: 'PENDING_SETTLE',
+      })],
+      preimage_released: true,
+      settle_date: '0',
+      settle_index: '0',
+      state: 'PENDING_SETTLE',
+    }),
+    description: 'An invoice that revealed its secret is confirming',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      confirming: 1,
+      confirming_mtokens: '1250',
+      is_confirming: true,
+      is_secret_revealed: true,
+      payments: [makePayment({
+        is_confirming: true,
+        is_secret_revealed: true,
+        mtokens: '1250',
+        pending_index: 1,
+        tokens: 1,
+      })],
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [makeHtlc({resolve_time: '2', state: 'SETTLED'})],
+      preimage_released: true,
+      settle_date: '2',
+      state: 'SETTLED',
+    }),
+    description: 'A confirming invoice that collects its payment is confirmed',
+    expected: makeExpected({
+      confirmed_at: '1970-01-01T00:00:02.000Z',
+      is_confirmed: true,
+      is_secret_revealed: true,
+      payments: [makePayment({
+        confirmed_at: '1970-01-01T00:00:02.000Z',
+        is_confirmed: true,
+        is_secret_revealed: true,
+      })],
+      received_mtokens: '1',
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [
+        makeHtlc({resolve_time: '2', state: 'FAILED'}),
+        makeHtlc({htlc_index: '2', resolve_time: '2', state: 'SETTLED'}),
+      ],
+      preimage_released: true,
+      settle_date: '0',
+      settle_index: '0',
+      state: 'CANCELED',
+    }),
+    description: 'A canceled invoice retains its settled amount',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      is_canceled: true,
+      is_secret_revealed: true,
+      payments: [
+        makePayment({
+          canceled_at: '1970-01-01T00:00:02.000Z',
+          is_canceled: true,
+          is_secret_revealed: true,
+        }),
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+        }),
+      ],
+      received_mtokens: '1',
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [makeHtlc({resolve_time: '2', state: 'CANCELED'})],
+      preimage_released: false,
+      settle_date: '0',
+      settle_index: '0',
+      state: 'CANCELED',
+    }),
+    description: 'An invoice canceled before a reveal keeps its secret',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      is_canceled: true,
+      payments: [makePayment({
+        canceled_at: '1970-01-01T00:00:02.000Z',
+        is_canceled: true,
+      })],
+    }),
+  },
+  {
+    args: makeInput({
+      amt_paid_msat: '3101',
+      amt_paid_sat: '3',
+      htlcs: [
+        makeHtlc({amt_msat: '600', resolve_time: '2', state: 'SETTLED'}),
+        makeHtlc({
+          amt_msat: '501',
+          htlc_index: '2',
+          resolve_time: '2',
+          state: 'SETTLED',
+        }),
+        makeHtlc({
+          amt_msat: '2000',
+          htlc_index: '3',
+          resolve_time: '0',
+          state: 'PENDING_SETTLE',
+        }),
+      ],
+      preimage_released: true,
+      settle_date: '2',
+      state: 'SETTLED',
+    }),
+    description: 'A confirmed invoice can have a later payment confirming',
+    expected: makeExpected({
+      confirmed_at: '1970-01-01T00:00:02.000Z',
+      confirming: 2,
+      confirming_mtokens: '2000',
+      is_confirmed: true,
+      is_secret_revealed: true,
+      payments: [
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+          mtokens: '600',
+        }),
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+          mtokens: '501',
+        }),
+        makePayment({
+          is_confirming: true,
+          is_secret_revealed: true,
+          mtokens: '2000',
+          pending_index: 3,
+          tokens: 2,
+        }),
+      ],
+      received: 1,
+      received_mtokens: '1101',
+    }),
   },
 ];
 

@@ -3,6 +3,7 @@ const {chanFormat} = require('bolt07');
 const bufferAsHex = buffer => buffer.toString('hex');
 const emptyTxId = Buffer.alloc(32);
 const {isBuffer} = Buffer;
+const txIdFromHash = hash => Buffer.from(hash).reverse();
 
 /** Map RPC graph channel closed to a channel close update
 
@@ -64,7 +65,7 @@ module.exports = update => {
     throw new Error('ExpectedCloseHeight');
   }
 
-  const transactionId = update.chan_point.funding_txid_bytes.reverse();
+  const transactionId = txIdFromHash(update.chan_point.funding_txid_bytes);
 
   const txId = !!transactionId.equals(emptyTxId) ? null : transactionId;
 

@@ -36,7 +36,9 @@ const mtokensPerToken = BigInt(1e3);
     in_channel: <Incoming Payment Through Channel Id String>
     is_canceled: <Payment is Canceled Bool>
     is_confirmed: <Payment is Confirmed Bool>
+    is_confirming: <Payment is Pending Final Settlement Bool>
     is_held: <Payment is Held Bool>
+    is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
     messages: [{
       type: <Message Type Number String>
       value: <Raw Value Hex String>
@@ -86,9 +88,20 @@ module.exports = args => {
   }
 
   const isAccepted = args.state === htlcStates.accepted;
-  const isCanceled = args.state === htlcStates.canceled;
+  const isConfirming = args.state === htlcStates.confirming;
+  const isFailed = args.state === htlcStates.failed;
   const isReceived = args.state === htlcStates.received;
+  const isRejected = args.state === htlcStates.canceled;
   const totalMtokens = args.mpp_total_amt_msat;
+
+  // A payment that fails after its secret is revealed ends up canceled
+  const isCanceled = isFailed || isRejected;
+
+  // A payment that is confirming is not final and is still on its channel
+  const isPending = isAccepted || isConfirming;
+
+  // A revealed secret stays revealed, whether or not the payment is collected
+  const isRevealed = isConfirming || isFailed || isReceived;
 
   return {
     canceled_at: !isCanceled ? undefined : dateFrom(args.resolve_time),
@@ -98,7 +111,9 @@ module.exports = args => {
     in_channel: chanFormat({number: args.chan_id}).channel,
     is_canceled: isCanceled,
     is_confirmed: isReceived,
+    is_confirming: isConfirming,
     is_held: isAccepted,
+    is_secret_revealed: isRevealed,
     messages: keys(args.custom_records).map(type => {
       const rawType = Buffer.from(type, 'ascii').reverse();
 
@@ -108,7 +123,7 @@ module.exports = args => {
       };
     }),
     mtokens: args.amt_msat,
-    pending_index: isAccepted ? Number(args.htlc_index) : undefined,
+    pending_index: isPending ? Number(args.htlc_index) : undefined,
     timeout: args.expiry_height,
     tokens: Number(BigInt(args.amt_msat) / mtokensPerToken),
     total_mtokens: totalMtokens === '0' ? undefined : totalMtokens,

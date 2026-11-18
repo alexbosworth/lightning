@@ -18,11 +18,14 @@ const restartSubscriptionMs = 1000 * 30;
 const sumOf = arr => arr.reduce((sum, n) => sum + n, Number());
 const updateEvent = 'invoice_updated';
 
-/** Subscribe to invoices
+/** Subscribe to newly added and settled invoices
+
+  Use `subscribeToInvoice` to follow an individual invoice through acceptance,
+  pending settlement, and cancellation.
 
   Requires `invoices:read` permission
 
-  `payment` is not supported on LND 0.11.1 and below
+  `is_secret_revealed` is not supported on LND 0.21.8 and below
 
   {
     [added_after]: <Invoice Added After Index Number>
@@ -57,6 +60,7 @@ const updateEvent = 'invoice_updated';
     index: <Invoice Index Number>
     is_confirmed: <Invoice is Confirmed Bool>
     [is_push]: <Invoice is Push Payment Bool>
+    [is_secret_revealed]: <LND Committed to Releasing Invoice Preimage Bool>
     mtokens: <Invoiced Millitokens String>
     [payment]: <Payment Identifying Secret Hex String>
     payments: [{
@@ -66,7 +70,9 @@ const updateEvent = 'invoice_updated';
       in_channel: <Incoming Payment Through Channel Id String>
       is_canceled: <Payment is Canceled Bool>
       is_confirmed: <Payment is Confirmed Bool>
+      is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
+      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>
@@ -272,9 +278,18 @@ module.exports = args => {
           return;
         }
 
+        // The bulk stream only tracks additions and settlements
+        const {
+          confirming,
+          confirming_mtokens,
+          held,
+          held_mtokens,
+          ...data
+        } = updated;
+
         // A throwing listener is not a broken stream: report, don't restart
         return emitSubscriptionEvent({
-          data: updated,
+          data,
           emitter: eventEmitter,
           event: updateEvent,
         });

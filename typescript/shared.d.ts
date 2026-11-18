@@ -1,5 +1,5 @@
 import * as events from 'events';
-import {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from './merge_exclusive';
 import {AuthenticatedLnd, UnauthenticatedLnd} from '../lnd_grpc';
 
 export type EmptyObject = {[key: string]: never};
@@ -64,7 +64,12 @@ export type FailureReason =
   | 'FAILURE_REASON_NO_ROUTE'
   | 'FAILURE_REASON_NONE';
 
-export type HtlcState = 'ACCEPTED' | 'CANCELED' | 'SETTLED';
+export type HtlcState =
+  | 'ACCEPTED'
+  | 'CANCELED'
+  | 'FAILED'
+  | 'PENDING_SETTLE'
+  | 'SETTLED';
 export type HtlcStatus = CommonStatus;
 export type HtlcType = 'FORWARD' | 'RECEIVE' | 'SEND';
 

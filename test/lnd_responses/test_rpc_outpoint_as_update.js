@@ -43,6 +43,20 @@ const tests = [
     description: 'Outpoint details are mapped',
     expected: makeExpected({}),
   },
+  {
+    args: makeInfo({funding_txid_bytes: Buffer.from('0102', 'hex')}),
+    description: 'The transaction id is the reversed funding hash',
+    expected: makeExpected({transaction_id: '0201'}),
+  },
+  {
+    args: makeInfo({
+      funding_txid_bytes: undefined,
+      output_index: 1,
+      txid: Buffer.from('0304', 'hex'),
+    }),
+    description: 'The transaction id is the reversed transaction hash',
+    expected: makeExpected({transaction_id: '0403', transaction_vout: 1}),
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {

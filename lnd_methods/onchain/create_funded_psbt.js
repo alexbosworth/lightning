@@ -34,7 +34,7 @@ const method = 'fundPsbt';
 const mtokensPerVbyteInTokenPerKw = 4;
 const sighashAll = 1;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
-const txIdFromBuffer = buffer => buffer.slice().reverse().toString('hex');
+const txIdFromBuffer = buffer => Buffer.from(buffer).reverse().toString('hex');
 const type = 'wallet';
 const unconfirmedConfirmationsCount = 0;
 const vbytesPerKw = 250;

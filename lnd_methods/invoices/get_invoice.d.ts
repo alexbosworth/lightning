@@ -15,6 +15,10 @@ export type GetInvoiceResult = {
   cltv_delta: number;
   /** Settled at ISO 8601 Date */
   confirmed_at?: string;
+  /** Confirming Tokens */
+  confirming: number;
+  /** Confirming Millitokens */
+  confirming_mtokens: string;
   /** ISO 8601 Date */
   created_at: string;
   /** Description */
@@ -33,12 +37,22 @@ export type GetInvoiceResult = {
     /** Feature Type */
     type: string;
   }[];
+  /** Held Tokens */
+  held: number;
+  /** Held Millitokens */
+  held_mtokens: string;
   /** Payment Hash */
   id: string;
   /** Invoice is Canceled */
   is_canceled?: boolean;
   /** Invoice is Confirmed */
   is_confirmed: boolean;
+  /**
+   * Invoice is Pending Final Settlement
+   *
+   * not supported on LND 0.21.8 and below
+   */
+  is_confirming?: boolean | undefined;
   /** HTLC is Held */
   is_held?: boolean;
   /** Invoice is Private */
@@ -46,10 +60,12 @@ export type GetInvoiceResult = {
   /** Invoice is Push Payment */
   is_push?: boolean;
   /**
-   * Payment Identifying Secret Hex String
+   * True when LND committed to releasing the invoice preimage.
    *
-   * not supported on LND 0.11.1 and below
+   * Not supported on LND 0.21.8 and below.
    */
+  is_secret_revealed?: boolean | undefined;
+  /** Payment Identifying Secret Hex String */
   payment?: string;
   payments: {
     /** Payment Settled At ISO 8601 Date */
@@ -64,8 +80,16 @@ export type GetInvoiceResult = {
     is_canceled: boolean;
     /** Payment is Confirmed */
     is_confirmed: boolean;
+    /**
+     * Payment is Pending Final Settlement
+     *
+     * not supported on LND 0.21.8 and below
+     */
+    is_confirming: boolean;
     /** Payment is Held */
     is_held: boolean;
+    /** True when the HTLC state indicates preimage release. */
+    is_secret_revealed: boolean;
     messages: {
       /** Message Type number */
       type: string;
@@ -101,7 +125,8 @@ over-paid.
  *
  * Requires `invoices:read` permission
  * 
- * `payment` is not supported on LND 0.11.1 and below
+ * `is_confirming` and `is_secret_revealed` are not supported on LND 0.21.8 and
+ * below
  */
 export const getInvoice: AuthenticatedLightningMethod<
   GetInvoiceArgs,

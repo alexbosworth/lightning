@@ -5,7 +5,7 @@ import {
   LightningError,
   UtxoSelection,
 } from '../../typescript';
-import {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from '../../typescript/merge_exclusive';
 
 type ExpectedNoTokensSpecifiedWhenSendingAllFunds = MergeExclusive<
   {

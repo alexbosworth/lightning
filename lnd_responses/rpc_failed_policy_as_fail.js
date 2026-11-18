@@ -1,7 +1,7 @@
 const {policyUpdateFailures} = require('./constants');
 
-const internalByteOrderTxIdAsTxId = n => n.slice().reverse().toString('hex');
 const {isBuffer} = Buffer;
+const txIdFromHash = hash => Buffer.from(hash).reverse().toString('hex');
 
 /** Interpret a failed routing policy update as a failure
 
@@ -49,7 +49,7 @@ module.exports = args => {
     is_pending_channel: args.reason === policyUpdateFailures.pending_channel,
     is_unknown_channel: args.reason === policyUpdateFailures.unknown_channel,
     is_invalid_policy: args.reason === policyUpdateFailures.invalid_policy,
-    transaction_id: internalByteOrderTxIdAsTxId(args.outpoint.txid_bytes),
+    transaction_id: txIdFromHash(args.outpoint.txid_bytes),
     transaction_vout: args.outpoint.output_index,
   };
 };

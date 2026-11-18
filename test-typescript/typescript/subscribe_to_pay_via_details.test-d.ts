@@ -1,7 +1,27 @@
 import * as events from 'events';
+import type {SetOptional} from 'type-fest';
 import {expectType} from '../expect';
 import {AuthenticatedLnd} from '../../lnd_grpc';
-import {subscribeToPayViaDetails} from '../../lnd_methods';
+import {
+  SubscribeToPayViaDetailsArgs,
+  subscribeToPayViaDetails,
+} from '../../lnd_methods';
+import type {
+  SubscribeToPayOptionsArgs,
+  SubscribeToPayWithDestinationArgs,
+} from '../../lnd_methods/offchain/subscribe_to_pay';
+import type {AuthenticatedLightningArgs} from '../../typescript';
+
+type ReferenceArgs = AuthenticatedLightningArgs<
+  SetOptional<SubscribeToPayWithDestinationArgs, 'id'> &
+    SubscribeToPayOptionsArgs
+>;
+
+declare const actualArgs: SubscribeToPayViaDetailsArgs;
+declare const referenceArgs: ReferenceArgs;
+
+actualArgs satisfies ReferenceArgs;
+referenceArgs satisfies SubscribeToPayViaDetailsArgs;
 
 const lnd = {} as AuthenticatedLnd;
 const destination = 'destination';

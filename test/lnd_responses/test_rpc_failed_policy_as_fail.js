@@ -7,7 +7,7 @@ const {rpcFailedPolicyAsFail} = require('./../../lnd_responses');
 const makeArgs = override => {
   const args = {
     outpoint: {
-      txid_bytes: Buffer.alloc(32),
+      txid_bytes: Buffer.from('0102', 'hex'),
       output_index: 0,
     },
     reason: 'reason',
@@ -48,7 +48,7 @@ const tests = [
       is_pending_channel: false,
       is_unknown_channel: false,
       is_invalid_policy: false,
-      transaction_id: '0000000000000000000000000000000000000000000000000000000000000000',
+      transaction_id: '0201',
       transaction_vout: 0,
     },
   },

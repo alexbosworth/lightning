@@ -1,103 +1,126 @@
 const {deepStrictEqual} = require('node:assert').strict;
-const EventEmitter = require('node:events');
-const {strictEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const {subscribeToBlocks} = require('./../../../lnd_methods');
+const {subscriptionEvents} = require('./../macros');
 
-const makeLnd = overrides => {
-  const data = {hash: Buffer.alloc(32), height: 1};
+const hashBytes = Array.from({length: 32}, (_, index) => index);
+const id = Buffer.from(hashBytes.toReversed()).toString('hex');
+const listenerFailure = {data: [503, 'ListenerFailure'], event: 'error'};
+const makeData = overrides => {
+  const data = {hash: Buffer.from(hashBytes), height: 1};
 
   Object.keys(overrides).forEach(k => data[k] = overrides[k]);
 
-  return {
-    chain: {
-      registerBlockEpochNtfn: ({}) => {
-        const emitter = new EventEmitter();
-
-        emitter.cancel = () => {};
-
-        process.nextTick(() => emitter.emit('data', data));
-
-        return emitter;
-      },
-    },
-  };
+  return data;
 };
+const makeFailure = message => ({data: [503, message], event: 'error'});
+const relayed = {data: {id, height: 1}, event: 'block'};
+const repeated = makeData({});
 
 const tests = [
   {
-    args: {
-      lnd: {
-        chain: {
-          registerBlockEpochNtfn: ({}) => {
-            const emitter = new EventEmitter();
-
-            emitter.cancel = () => {};
-
-            process.nextTick(() => emitter.emit('error', 'err'));
-
-            return emitter;
-          },
+    args: {},
+    description: 'LND is required to subscribe to blocks',
+    error: 'ExpectedLndToSubscribeToBlocks',
+  },
+  {
+    args: {},
+    description: 'Removing the last block listener cancels the stream',
+    expected: {cancels: ['cancel'], events: []},
+    removing: ['error', 'block'],
+    stream: [],
+  },
+  {
+    args: {},
+    description: 'Errors are returned and stop relaying from the stream',
+    expected: {
+      cancels: ['cancel'],
+      events: [
+        {
+          data: [503, 'UnexpectedErrInBlocksSubscription', {err: 'err'}],
+          event: 'error',
         },
-      },
+      ],
     },
-    description: 'Errors are returned',
-    error: [503, 'UnexpectedErrInBlocksSubscription', {err: 'err'}],
+    stream: [['error', 'err'], ['data', makeData({})]],
   },
   {
-    args: {lnd: makeLnd({hash: undefined})},
+    args: {},
+    description: 'Stream errors are ignored without an error listener',
+    expected: {cancels: ['cancel'], events: []},
+    listening: ['block'],
+    stream: [['error', 'err']],
+  },
+  {
+    args: {},
     description: 'Block data is expected',
-    error: [503, 'ExpectedBlockHashInAnnouncement'],
+    expected: {
+      cancels: ['cancel'],
+      events: [makeFailure('ExpectedBlockHashInAnnouncement')],
+    },
+    stream: [['data', makeData({hash: undefined})]],
   },
   {
-    args: {lnd: makeLnd({hash: Buffer.alloc(1)})},
+    args: {},
     description: 'Block hash is expected',
-    error: [503, 'UnexpectedBlockEventHashLength'],
+    expected: {
+      cancels: ['cancel'],
+      events: [makeFailure('UnexpectedBlockEventHashLength')],
+    },
+    stream: [['data', makeData({hash: Buffer.alloc(1)})]],
   },
   {
-    args: {lnd: makeLnd({height: undefined})},
+    args: {},
     description: 'Height is expected',
-    error: [503, 'ExpectedHeightInBlockEvent'],
+    expected: {
+      cancels: ['cancel'],
+      events: [makeFailure('ExpectedHeightInBlockEvent')],
+    },
+    stream: [['data', makeData({height: undefined})]],
   },
   {
-    args: {lnd: makeLnd({})},
+    args: {},
     description: 'Block data emitted',
-    expected: {height: 1, id: Buffer.alloc(32).toString('hex')},
+    expected: {events: [relayed]},
+  },
+  {
+    args: {},
+    description: 'A block hash is not reversed in place',
+    expected: {events: [relayed, relayed]},
+    // The same announcement is read twice, its hash has to stay as it was
+    stream: [['data', repeated], ['data', repeated]],
+  },
+  {
+    args: {},
+    description: 'A throwing listener is reported without ending the stream',
+    expected: {events: [relayed, listenerFailure, relayed, listenerFailure]},
+    stream: [['data', makeData({})], ['data', makeData({})]],
+    throwing: ['block'],
   },
 ];
 
-tests.forEach(({args, description, error, expected}) => {
-  return test(description, (t, end) => {
-    try {
-      subscribeToBlocks({});
-    } catch (err) {
-      deepStrictEqual(err, new Error('ExpectedLndToSubscribeToBlocks'), 'err');
-    }
-
-    const sub = subscribeToBlocks(args);
-
+tests.forEach(({args, description, error, expected, ...scenario}) => {
+  return test(description, async () => {
     if (!!error) {
-      sub.once('block', () => {});
-      sub.once('error', err => {
-        deepStrictEqual(err, error, 'Got expected error');
+      throws(() => subscribeToBlocks(args), new Error(error), 'Got error');
 
-        subscribeToBlocks(args);
-
-        process.nextTick(() => {
-          sub.removeAllListeners();
-
-          return end();
-        });
-      });
-    } else {
-      sub.once('block', ({height, id}) => {
-        strictEqual(height, expected.height, 'Got height');
-        strictEqual(id, expected.id, 'Got id');
-
-        return end();
-      });
+      return;
     }
+
+    const got = await subscriptionEvents({
+      ...scenario,
+      events: ['block', 'error'],
+      stream: scenario.stream || [['data', makeData({})]],
+      subscribe: stream => {
+        args.lnd = {chain: {registerBlockEpochNtfn: ({}) => stream}};
+
+        return subscribeToBlocks(args);
+      },
+    });
+
+    deepStrictEqual(got, {cancels: [], ...expected}, 'Got expected events');
 
     return;
   });

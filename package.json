@@ -20,12 +20,12 @@
     "bolt04": "1.3.0",
     "bolt07": "2.0.0",
     "bolt09": "3.0.0",
-    "invoices": "6.3.3",
-    "psbt": "7.0.1",
-    "type-fest": "5.10.0"
+    "invoices": "6.3.4",
+    "psbt": "7.0.1"
   },
   "description": "Lightning Network client library",
   "devDependencies": {
+    "type-fest": "6.0.1",
     "typescript": "7.0.2"
   },
   "engines": {
@@ -64,5 +64,5 @@
     "unit-tests": "node --test && npm run test:types"
   },
   "types": "index.d.ts",
-  "version": "13.3.1"
+  "version": "14.0.0"
 }

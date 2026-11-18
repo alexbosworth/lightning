@@ -10,7 +10,7 @@ const makeFailure = ({fail, overrides}) => {
     failure: {
       channel_update: {
         base_fee: 1,
-        chain_hash: Buffer.alloc(32),
+        chain_hash: Buffer.from('0102', 'hex'),
         chan_id: '1',
         channel_flags: 1,
         extra_opaque_data: Buffer.alloc(Number()),
@@ -59,7 +59,7 @@ const makeExpected = overrides => {
       },
       timeout_height: undefined,
       update: {
-        chain: '0000000000000000000000000000000000000000000000000000000000000000',
+        chain: '0201',
         channel_flags: 1,
         extra_opaque_data: '',
         message_flags: 1,
@@ -72,6 +72,14 @@ const makeExpected = overrides => {
   Object.keys(overrides || {}).forEach(key => expected[key] = overrides[key]);
 
   return expected;
+};
+
+const makeDetails = overrides => {
+  const {details} = makeExpected({});
+
+  Object.keys(overrides).forEach(key => details[key] = overrides[key]);
+
+  return details;
 };
 
 const tests = [
@@ -89,6 +97,16 @@ const tests = [
     args: makeFailure({fail: {channel_update: {}}}),
     description: 'Failed channel update parse is mapped to a payment failure',
     expected: {code: 500, message: 'ExpectedValidChannelUpdateToDeriveFailure'},
+  },
+  {
+    args: makeFailure({overrides: {channel: undefined}}),
+    description: 'A failure channel is derived from its channel update',
+    expected: makeExpected({details: makeDetails({channel: '0x0x1'})}),
+  },
+  {
+    args: makeFailure({fail: {height: 0}}),
+    description: 'A failure without a height has no height in its details',
+    expected: makeExpected({details: makeDetails({height: undefined})}),
   },
   {
     args: makeFailure({fail: {code: 'AMOUNT_BELOW_MINIMUM'}}),

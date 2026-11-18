@@ -2,7 +2,7 @@ import type {
   AuthenticatedLightningArgs,
   AuthenticatedLightningMethod,
 } from '../../typescript';
-import type {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from '../../typescript/merge_exclusive';
 
 type FeeRate = MergeExclusive<
   {

@@ -34,7 +34,7 @@ module.exports = update => {
   }
 
   return {
-    transaction_id: bufferAsHex(transactionId.reverse()),
+    transaction_id: bufferAsHex(Buffer.from(transactionId).reverse()),
     transaction_vout: update.output_index,
   };
 };

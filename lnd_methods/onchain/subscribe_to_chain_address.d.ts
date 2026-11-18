@@ -2,7 +2,7 @@ import {
   AuthenticatedLightningArgs,
   AuthenticatedLightningSubscription,
 } from '../../typescript';
-import {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from '../../typescript/merge_exclusive';
 import {ScriptFromChainAddressArgs} from './script_from_chain_address';
 
 type ExpectedChainAddressToSubscribeForConfirmationEvents = MergeExclusive<

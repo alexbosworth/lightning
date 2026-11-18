@@ -181,7 +181,7 @@ module.exports = (args, cbk) => {
               return finished([503, 'ExpectedClosePendingTransactionId']);
             }
 
-            const closeTxId = chan.close_pending.txid.reverse();
+            const closeTxId = Buffer.from(chan.close_pending.txid).reverse();
 
             finished(null, {
               transaction_id: closeTxId.toString('hex'),

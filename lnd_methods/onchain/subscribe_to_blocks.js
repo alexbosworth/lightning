@@ -1,9 +1,11 @@
 const EventEmitter = require('events');
 
+const {emitSubscriptionEvent} = require('./../../grpc');
 const {isLnd} = require('./../../lnd_requests');
 
 const blockHashByteLen = 32;
 const event = 'block';
+const hashAsId = hash => Buffer.from(hash).reverse().toString('hex');
 const {isBuffer} = Buffer;
 const method = 'registerBlockEpochNtfn';
 const type = 'chain';
@@ -86,9 +88,10 @@ module.exports = ({lnd}) => {
       return emitError([503, 'ExpectedHeightInBlockEvent']);
     }
 
-    eventEmitter.emit(event, {
-      height: data.height,
-      id: data.hash.slice().reverse().toString('hex'),
+    return emitSubscriptionEvent({
+      event,
+      data: {height: data.height, id: hashAsId(data.hash)},
+      emitter: eventEmitter,
     });
   });
 

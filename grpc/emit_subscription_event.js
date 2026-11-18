@@ -1,3 +1,5 @@
+const listenerFailureMessage = require('./listener_failure_message');
+
 const errorEvent = 'error';
 
 /** Emit an event from a gRPC subscription proxy
@@ -29,6 +31,18 @@ module.exports = ({data, emitter, event}) => {
       return;
     }
 
-    return emitter.emit(errorEvent, [503, err.message]);
+    // A listener can throw any value, so derive the message to report
+    const {message} = listenerFailureMessage({thrown: err});
+
+    // Defer error listener exceptions beyond the stream's parsing handler
+    try {
+      return emitter.emit(errorEvent, [503, message]);
+    } catch (listenerError) {
+      setImmediate(() => {
+        throw listenerError;
+      });
+
+      return;
+    }
   }
 };

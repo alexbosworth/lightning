@@ -1,4 +1,4 @@
-const hashAsTxId = hash => hash.slice().reverse().toString('hex');
+const hashAsTxId = hash => Buffer.from(hash).reverse().toString('hex');
 
 /** Derive open channel details from an open channel request gRPC message
 

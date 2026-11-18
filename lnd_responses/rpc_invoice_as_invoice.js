@@ -1,6 +1,7 @@
 const {featureFlagDetails} = require('bolt09');
 
 const htlcAsPayment = require('./htlc_as_payment');
+const {invoiceStates} = require('./constants');
 
 const bySettleIndex = (a, b) => Number(b.settle_index) - Number(a.settle_index);
 const dateFrom = epoch => new Date(1e3 * epoch).toISOString();
@@ -10,6 +11,7 @@ const isSettledSet = n => !!Number(n.settle_index);
 const {keys} = Object;
 const msPerSec = 1e3;
 const mtokensPerToken = BigInt(1e3);
+const sum = arr => arr.reduce((sum, n) => sum + BigInt(n), BigInt(Number()));
 const {values} = Object;
 
 /** RPC Invoice as Invoice
@@ -24,8 +26,8 @@ const {values} = Object;
         state: <Set HTLCs State String>
       }
     }
-    amt_paid_msat: <Amount Received Millitokens String>
-    amt_paid_sat: <Amount Received Tokens String>
+    amt_paid_msat: <LND Aggregate Paid Millitokens String>
+    amt_paid_sat: <LND Aggregate Paid Tokens String>
     cltv_expiry: <CLTV Expiration Delta String>
     creation_date: <Creation Date Epoch Seconds String>
     description_hash: <Description Hash Buffer Object>
@@ -57,6 +59,7 @@ const {values} = Object;
     memo: <Memo String>
     payment_addr: <Payment Identifying Secret Buffer Object>
     payment_request: <BOLT 11 Payment Request String>
+    [preimage_released]: <LND Committed to Releasing Invoice Preimage Bool>
     private: <Invoice Includes Routing Hints Bool>
     r_hash: <Preimage Hash Buffer Object>
     r_preimage: <Preimage Buffer Object>
@@ -86,6 +89,8 @@ const {values} = Object;
     cltv_delta: <CLTV Delta Number>
     [confirmed_at]: <Settled at ISO 8601 Date String>
     [confirmed_index]: <Confirmed Index Number>
+    confirming: <Confirming Tokens Number>
+    confirming_mtokens: <Confirming Millitokens String>
     created_at: <ISO 8601 Date String>
     description: <Description String>
     [description_hash]: <Description Hash Hex String>
@@ -96,13 +101,17 @@ const {values} = Object;
       is_required: <Feature Support is Required To Pay Bool>
       type: <Feature Type String>
     }]
+    held: <Held Tokens Number>
+    held_mtokens: <Held Millitokens String>
     id: <Payment Hash Hex String>
     index: <Index Number>
     [is_canceled]: <Invoice is Canceled Bool>
     is_confirmed: <Invoice is Confirmed Bool>
+    [is_confirming]: <Invoice is Pending Final Settlement Bool>
     [is_held]: <HTLC is Held Bool>
     is_private: <Invoice is Private Bool>
     [is_push]: <Invoice is Push Payment Bool>
+    [is_secret_revealed]: <LND Committed to Releasing Invoice Preimage Bool>
     mtokens: <Millitokens String>
     [payment]: <Payment Identifying Secret Hex String>
     payments: [{
@@ -113,7 +122,9 @@ const {values} = Object;
       in_channel: <Incoming Payment Through Channel Id String>
       is_canceled: <Payment is Canceled Bool>
       is_confirmed: <Payment is Confirmed Bool>
+      is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
+      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>
@@ -156,7 +167,8 @@ module.exports = args => {
     throw new Error('ExpectedArrayOfResponseHtlcs');
   }
 
-  args.htlcs.filter(n => !!n.accept_height).forEach(n => htlcAsPayment(n));
+  const htlcs = args.htlcs.filter(n => !!n.accept_height);
+  const payments = htlcs.map(htlcAsPayment);
 
   if (args.memo === undefined) {
     throw new Error('ExpectedMemoInLookupInvoiceResponse');
@@ -193,7 +205,8 @@ module.exports = args => {
   const expiresInMs = Number(args.expiry) * msPerSec;
   const hasSettleDate = !!Number(args.settle_date);
   const isAmpPush = !args.payment_request && !!args.is_amp;
-  const isConfirmed = args.state === 'SETTLED';
+  const isConfirmed = args.state === invoiceStates.received;
+  const isHeld = args.state === invoiceStates.accepted;
   const mtok = (BigInt(args.value) * mtokensPerToken).toString();
   const payment = args.payment_addr.toString('hex');
 
@@ -203,11 +216,27 @@ module.exports = args => {
 
   const confirmedAt = !!settleDate ? dateFrom(settleDate) : undefined;
 
+  const confirmedPayments = payments.filter(n => n.is_confirmed);
+  const confirmingPayments = payments.filter(n => n.is_confirming);
+  const heldPayments = isHeld ? payments.filter(n => n.is_held) : [];
+
+  const confirmingMtokens = sum(confirmingPayments.map(n => n.mtokens));
+  const heldMtokens = sum(heldPayments.map(n => n.mtokens));
+  const settled = sum(confirmedPayments.map(n => n.mtokens));
+  const settledTokens = Number(settled / mtokensPerToken);
+
+  // Older settled invoices can have a paid amount without HTLC records
+  const isLegacySettlement = isConfirmed && !args.htlcs.length;
+  const usePaidAmount = !!args.is_amp || isLegacySettlement;
+
   return {
+    payments,
     chain_address: args.fallback_addr || undefined,
     cltv_delta: Number(args.cltv_expiry),
     confirmed_at: isConfirmed ? confirmedAt : undefined,
     confirmed_index: Number(confirmedIndex) || undefined,
+    confirming: Number(confirmingMtokens / mtokensPerToken),
+    confirming_mtokens: confirmingMtokens.toString(),
     created_at: new Date(createdAtMs).toISOString(),
     description: args.memo,
     description_hash: !descHash.length ? undefined : descHash.toString('hex'),
@@ -218,18 +247,21 @@ module.exports = args => {
       is_required: args.features[bit].is_required,
       type: featureFlagDetails({bit: Number(bit)}).type,
     })),
+    held: Number(heldMtokens / mtokensPerToken),
+    held_mtokens: heldMtokens.toString(),
     id: args.r_hash.toString('hex'),
     index: Number(args.add_index),
-    is_canceled: args.state === 'CANCELED' || undefined,
+    is_canceled: args.state === invoiceStates.canceled || undefined,
     is_confirmed: isConfirmed,
-    is_held: args.state === 'ACCEPTED' || undefined,
+    is_confirming: args.state === invoiceStates.confirming || undefined,
+    is_held: isHeld || undefined,
     is_private: args.private,
     is_push: isAmpPush || args.is_keysend || undefined,
+    is_secret_revealed: args.preimage_released || undefined,
     mtokens: args.value_msat === '0' ? mtok : args.value_msat,
     payment: hasPaymentId ? payment : undefined,
-    payments: args.htlcs.filter(n => !!n.accept_height).map(htlcAsPayment),
-    received: Number(args.amt_paid_sat),
-    received_mtokens: args.amt_paid_msat,
+    received: usePaidAmount ? Number(args.amt_paid_sat) : settledTokens,
+    received_mtokens: usePaidAmount ? args.amt_paid_msat : settled.toString(),
     request: args.payment_request || undefined,
     secret: args.r_preimage.toString('hex'),
     tokens: Number(args.value),

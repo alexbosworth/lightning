@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
     "lib": ["es2020", "dom", "dom.iterable"],
     "module": "preserve",
     "moduleResolution": "bundler",

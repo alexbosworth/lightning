@@ -1,5 +1,5 @@
 const bufferAsHex = buffer => buffer.toString('hex');
-const hexTxIdFromTxHash = hash => hash.reverse().toString('hex');
+const hexTxIdFromTxHash = hash => Buffer.from(hash).reverse().toString('hex');
 const {isArray} = Array;
 const {isBuffer} = Buffer;
 

@@ -73,6 +73,19 @@ const makeExpected = overrides => {
   return expected;
 };
 
+// Locks on outputs of the first input transaction, sharing its hash bytes
+const makeLocks = ({vouts}) => {
+  const [input] = makeExpected({}).inputs;
+
+  const hash = Buffer.from(input.transaction_id, 'hex').reverse();
+
+  return vouts.map(vout => ({
+    expiration: 1,
+    id: Buffer.alloc(32),
+    outpoint: {output_index: vout, txid_bytes: hash},
+  }));
+};
+
 const tests = [
   {
     args: makeArgs({change_format: 'change_format'}),
@@ -177,6 +190,14 @@ const tests = [
   {
     args: makeArgs({utxo_selection: 'largest'}),
     description: 'PSBT funding can select largest coins',
+    expected: makeExpected({}),
+  },
+  {
+    args: makeArgs({
+      // The lock on the input is read after its hash was already read once
+      lnd: makeLnd({locked_utxos: makeLocks({vouts: [2, 0]})}),
+    }),
+    description: 'A lock transaction hash is not reversed in place',
     expected: makeExpected({}),
   },
 ];

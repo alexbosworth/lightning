@@ -2,7 +2,7 @@ import {
   AuthenticatedLightningArgs,
   AuthenticatedLightningMethod,
 } from '../../typescript';
-import {MergeExclusive} from 'type-fest';
+import type {MergeExclusive} from '../../typescript/merge_exclusive';
 
 type Tokens = MergeExclusive<
   {

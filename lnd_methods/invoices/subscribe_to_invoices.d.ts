@@ -47,13 +47,15 @@ export type SubscribeToInvoicesInvoiceUpdatedEvent = {
   is_confirmed: boolean;
   /** Invoice is Push Payment */
   is_push?: boolean;
+  /**
+   * True when LND committed to releasing the invoice preimage.
+   *
+   * Not supported on LND 0.21.8 and below.
+   */
+  is_secret_revealed?: boolean | undefined;
   /** Invoiced Millitokens String */
   mtokens: string;
-  /**
-   * Payment Identifying Secret Hex String
-   *
-   * not supported on LND 0.11.1 and below
-   */
+  /** Payment Identifying Secret Hex String */
   payment?: string;
   payments: {
     /** Payment Settled At ISO 8601 Date */
@@ -68,8 +70,16 @@ export type SubscribeToInvoicesInvoiceUpdatedEvent = {
     is_canceled: boolean;
     /** Payment is Confirmed */
     is_confirmed: boolean;
+    /**
+     * Payment is Pending Final Settlement
+     *
+     * not supported on LND 0.21.8 and below
+     */
+    is_confirming: boolean;
     /** Payment is Held */
     is_held: boolean;
+    /** True when the HTLC state indicates preimage release. */
+    is_secret_revealed: boolean;
     messages: {
       /** Message Type number */
       type: string;
@@ -98,10 +108,13 @@ export type SubscribeToInvoicesInvoiceUpdatedEvent = {
 };
 
 /**
- * Subscribe to invoices
+ * Subscribe to newly added and settled invoices.
+ *
+ * Use `subscribeToInvoice` to follow an individual invoice through acceptance,
+ * pending settlement, and cancellation.
  *
  * Requires `invoices:read` permission
  *
- * `payment` is not supported on LND 0.11.1 and below
+ * `is_secret_revealed` is not supported on LND 0.21.8 and below
  */
 export const subscribeToInvoices: AuthenticatedLightningSubscription<SubscribeToInvoicesArgs>;

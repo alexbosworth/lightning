@@ -25,10 +25,11 @@ const type = 'default';
 
   Requires `invoices:read` permission
 
-  Invoice `payment` is not supported on LND 0.11.1 and below
-
   `created_after` is not supported on LND 0.15.5 and below
   `created_before` is not supported on LND 0.15.5 and below
+
+  Invoice `is_confirming` and `is_secret_revealed` are not supported on LND
+  0.21.8 and below
 
   {
     [created_after]: <Creation Date After or Equal to ISO 8601 Date String>
@@ -46,6 +47,8 @@ const type = 'default';
       cltv_delta: <Final CLTV Delta Number>
       [confirmed_at]: <Settled at ISO 8601 Date String>
       [confirmed_index]: <Confirmed Index Number>
+      confirming: <Confirming Tokens Number>
+      confirming_mtokens: <Confirming Millitokens String>
       created_at: <ISO 8601 Date String>
       description: <Description String>
       [description_hash]: <Description Hash Hex String>
@@ -56,13 +59,17 @@ const type = 'default';
         is_required: <Feature Support is Required To Pay Bool>
         type: <Feature Type String>
       }]
+      held: <Held Tokens Number>
+      held_mtokens: <Held Millitokens String>
       id: <Payment Hash Hex String>
       index: <Index Number>
       [is_canceled]: <Invoice is Canceled Bool>
       is_confirmed: <Invoice is Confirmed Bool>
+      [is_confirming]: <Invoice is Pending Final Settlement Bool>
       [is_held]: <HTLC is Held Bool>
       is_private: <Invoice is Private Bool>
       [is_push]: <Invoice is Push Payment Bool>
+      [is_secret_revealed]: <LND Committed to Releasing Invoice Preimage Bool>
       mtokens: <Millitokens String>
       [payment]: <Payment Identifying Secret Hex String>
       payments: [{
@@ -73,7 +80,9 @@ const type = 'default';
         in_channel: <Incoming Payment Through Channel Id String>
         is_canceled: <Payment is Canceled Bool>
         is_confirmed: <Payment is Confirmed Bool>
+        is_confirming: <Payment is Pending Final Settlement Bool>
         is_held: <Payment is Held Bool>
+        is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
         messages: [{
           type: <Message Type Number String>
           value: <Raw Value Hex String>

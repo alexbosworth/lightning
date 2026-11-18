@@ -9,6 +9,7 @@ const defaultChainFeeConfTarget = 6;
 const defaultMinConfs = 1;
 const defaultMinHtlcMtokens = '1';
 const errMemoLength = /^provided memo \(.*\) is of length \d*, exceeds (\d*)$/;
+const hashAsTxId = hash => Buffer.from(hash).reverse().toString('hex');
 const {isArray} = Array;
 const minChannelTokens = 20000;
 const method = 'openChannel';
@@ -214,7 +215,7 @@ module.exports = (args, cbk) => {
             channelOpen.cancel();
 
             return cbk(null, {
-              transaction_id: chan.chan_pending.txid.reverse().toString('hex'),
+              transaction_id: hashAsTxId(chan.chan_pending.txid),
               transaction_vout: chan.chan_pending.output_index,
             });
 

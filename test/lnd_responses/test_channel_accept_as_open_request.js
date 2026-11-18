@@ -6,7 +6,7 @@ const {channelAcceptAsOpenRequest} = require('./../../lnd_responses');
 
 const makeArgs = overrides => {
   const args = {
-    chain_hash: Buffer.alloc(32),
+    chain_hash: Buffer.from('0102', 'hex'),
     channel_flags: 34,
     channel_reserve: '1',
     commitment_type: 'LEGACY',
@@ -33,7 +33,7 @@ const tests = [
     description: 'Channel accept is mapped to open request',
     expected: {
       capacity: 1,
-      chain: Buffer.alloc(32).toString('hex'),
+      chain: '0201',
       commit_fee_tokens_per_vbyte: 4,
       csv_delay: 1,
       id: Buffer.alloc(32).toString('hex'),

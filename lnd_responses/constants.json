@@ -40,12 +40,20 @@
   "htlcStates": {
     "accepted": "ACCEPTED",
     "canceled": "CANCELED",
+    "confirming": "PENDING_SETTLE",
+    "failed": "FAILED",
     "received": "SETTLED"
   },
   "htlcTypes": {
     "forward": "FORWARD",
     "receive": "RECEIVE",
     "send": "SEND"
+  },
+  "invoiceStates": {
+    "accepted": "ACCEPTED",
+    "canceled": "CANCELED",
+    "confirming": "PENDING_SETTLE",
+    "received": "SETTLED"
   },
   "oldChannelVersions": [
     "0.10.0-beta",

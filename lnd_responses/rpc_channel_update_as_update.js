@@ -5,6 +5,7 @@ const bufferAsHex = buffer => buffer.toString('hex');
 const emptyTxId = Buffer.alloc(32);
 const {isBuffer} = Buffer;
 const now = () => new Date().toISOString();
+const txIdFromHash = hash => Buffer.from(hash).reverse();
 
 /** Derive channel update details from an rpc channel update
 
@@ -120,7 +121,7 @@ module.exports = update => {
   const inBase = asDiscount(update.routing_policy.inbound_fee_base_msat);
   const inRate = asDiscount(update.routing_policy.inbound_fee_rate_milli_msat);
   const maxHtlc = update.routing_policy.max_htlc_msat;
-  const transactionId = update.chan_point.funding_txid_bytes.reverse();
+  const transactionId = txIdFromHash(update.chan_point.funding_txid_bytes);
 
   const txId = !!transactionId.equals(emptyTxId) ? null : transactionId;
 

@@ -44,6 +44,8 @@ function per file, exported by name from that directory's `index.js`.
 - A blank line goes before a `return` that follows other statements, and
     after every `if` block
 - Boolean coercion is written `!!value`, and a zero default is `Number()`
+- Optional chaining (`?.`) is not used: check the value explicitly instead,
+    as in `!value ? undefined : value.key`
 - Builtins are destructured into constants rather than referenced inline:
     `const {isArray} = Array;`
 
@@ -222,22 +224,11 @@ A `subscribeTo*` method validates its arguments synchronously, throwing an
     `emitter.emit` directly inside a `try`. A listener that throws is the
     consumer's defect, not the stream's: the helper reports it as an `error`
     event and leaves the stream running.
-- The data handler keeps its parsing inside a `try` and calls the helper
-    from inside it, so a parse failure reaches the stream-level error
-    function and a listener failure does not:
-
-      subscription.on('data', tx => {
-        try {
-          return emitSubscriptionEvent({
-            data: rpcTxAsTransaction(tx),
-            emitter: eventEmitter,
-            event: 'chain_transaction',
-          });
-        } catch (err) {
-          return emitErr([503, err.message]);
-        }
-      });
-
+- `emitSubscriptionEvent` never throws synchronously for a listener. If an
+    `error` listener throws while handling a listener failure, the helper
+    rethrows the exception from `setImmediate`. The data handler can call
+    the helper inside its parsing `try`. See
+    [`subscribeToInvoice`](lnd_methods/invoices/subscribe_to_invoice.js).
 - When a listener failure must trigger an action, such as failing back a
     held HTLC in `subscribeToForwardRequests`, the emit deliberately stays
     inside the `try` with a comment saying why
@@ -266,6 +257,12 @@ stream (`stream`), a list of events whose listeners are removed afterwards
 filled in, so nothing is counted with `.length` and nothing is guarded by
 `if`. Subscriptions use `subscriptionEvents` from `test/lnd_methods/macros`;
 `test_subscribe_to_transactions.js` is the reference.
+
+Keep the runner minimal: it runs the case and makes one comparison of what
+came back with `expected`. A change to the code under test adds or adjusts
+cases in the table and adds nothing to the runner: no setup before the call
+and no second assertion after it. When something does not show in the
+result, shape the data of a case so that it does.
 
 A change to a file should leave it fully covered: every error message has a
 case that produces it, every result shape has a case that asserts it, and a
