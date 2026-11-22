@@ -67,6 +67,9 @@ export type GrantAccessResult = {
  * Note: access once given cannot be revoked. Access is defined at the LND level
 and version differences in LND can result in expanded access.
  *
+ * `is_ok_to_sign_bytes` grants `signer:generate`, which also allows signing
+transactions, deriving shared keys and MuSig2 signing with node keys
+ *
  * Note: `id` is not supported in LND versions 0.11.0 and below
  */
 export const grantAccess: AuthenticatedLightningMethod<

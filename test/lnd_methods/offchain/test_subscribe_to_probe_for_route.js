@@ -332,7 +332,8 @@ const throughPeerPath = paymentPathFromChannels({
   cltv_delta: 18,
   current_block_height: 100,
   destination: other,
-  max_mtokens: '100000000',
+  // The forward from the peer carries its fee so it is under the max HTLC
+  max_mtokens: '99000000',
 });
 
 // The next path key after the hop of the node at the start of a path

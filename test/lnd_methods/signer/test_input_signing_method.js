@@ -9,10 +9,7 @@ const makeArgs = override => {
       root_hash: '00',
       witness_script: '00',
     },
-    outputs: [{
-      pk_script: Buffer.alloc(1),
-      value: 1,
-    }],
+    is_taproot: true,
   };
 
   Object.keys(override || {}).forEach(key => args[key] = override[key]);
@@ -27,8 +24,13 @@ const tests = [
     expected: {method: 3},
   },
   {
-    args: makeArgs({input: {}, outputs: undefined}),
+    args: makeArgs({input: {}, is_taproot: false}),
     description: 'Input signing method is returned for a regular spend',
+    expected: {method: 0},
+  },
+  {
+    args: makeArgs({input: {witness_script: '00'}, is_taproot: false}),
+    description: 'A v0 input with a witness script is a regular spend',
     expected: {method: 0},
   },
   {

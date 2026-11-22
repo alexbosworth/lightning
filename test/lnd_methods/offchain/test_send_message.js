@@ -10,12 +10,14 @@ const {blindedPathFromHops} = require('bolt04');
 const {sendMessage} = require('./../../../lnd_methods');
 
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const largeOnionBytes = 32834;
 const publicKeys = [
   '0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798',
   '02c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5',
   '02f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9',
 ];
 const inbound = blindedPathFromHops({hops: publicKeys.slice(1)});
+const regularOnionBytes = 1366;
 const unsupportedError = {
   details: 'unknown method SendOnionMessage for service lnrpc.Lightning',
 };
@@ -51,7 +53,11 @@ const assertSentMessage = ({expected, requests, result}) => {
 
   deepStrictEqual(request.peer, hexAsBuffer(expected.peer), 'Peer');
   ok(Buffer.isBuffer(request.onion), 'Onion is encoded as bytes');
-  ok(request.onion.length, 'Onion is not empty');
+  deepStrictEqual(
+    request.onion.length,
+    expected.onion_bytes || regularOnionBytes,
+    'Onion is the expected size'
+  );
   ok(Buffer.isBuffer(request.path_key), 'Path key is encoded as bytes');
   match(request.path_key.toString('hex'), /^0[23][0-9a-f]{64}$/, 'Path key');
 
@@ -87,6 +93,12 @@ const tests = [
     }),
     description: 'Inbound hops are required to send a message',
     error: [400, 'ExpectedArrayOfInboundRelayKeysToSendMessage'],
+    expected: {requests: 0},
+  },
+  {
+    args: requests => makeArgs({is_large: 'true', lnd: makeLnd({requests})}),
+    description: 'The large onion flag must be a boolean',
+    error: [400, 'ExpectedBooleanIsLargeFlagToSendMessage'],
     expected: {requests: 0},
   },
   {
@@ -253,6 +265,27 @@ const tests = [
   {
     args: requests => makeArgs({lnd: makeLnd({requests})}),
     description: 'A message is sent directly to the introduction node',
+    expected: {
+      path_key: inbound.key,
+      peer: publicKeys[1],
+      reply: undefined,
+      requests: 1,
+    },
+  },
+  {
+    args: requests => makeArgs({is_large: true, lnd: makeLnd({requests})}),
+    description: 'A message is sent at the large onion size',
+    expected: {
+      onion_bytes: largeOnionBytes,
+      path_key: inbound.key,
+      peer: publicKeys[1],
+      reply: undefined,
+      requests: 1,
+    },
+  },
+  {
+    args: requests => makeArgs({is_large: false, lnd: makeLnd({requests})}),
+    description: 'A message is sent at the regular onion size when not large',
     expected: {
       path_key: inbound.key,
       peer: publicKeys[1],

@@ -1,0 +1,12 @@
+{
+  "codes": {
+    "mpp_timeout": "0017",
+    "permanent_node_failure": "6002",
+    "temporary_node_failure": "2002",
+    "unknown_payment_hash": "400f"
+  },
+  "finalHopReasons": [
+    "mpp_timeout",
+    "unknown_payment_hash"
+  ]
+}

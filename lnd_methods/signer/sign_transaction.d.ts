@@ -40,6 +40,11 @@ export type SignTransactionResult = {
 /**
  * Sign transaction
  *
+ * `spending` is required for non-internal inputs for a Taproot signature
+ *
+ * `spending` is the outputs spent by the inputs that are not signed, in the
+order of those inputs in the transaction
+ *
  * Requires LND built with `signrpc` build tag
  *
  * Requires `signer:generate` permission

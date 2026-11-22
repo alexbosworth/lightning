@@ -10,6 +10,7 @@ const errorUnknownMethod = /unknown method SendOnionMessage/;
 const errorsDisconnected = ['peer exiting', 'peer is not connected'];
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
 const {isArray} = Array;
+const isBoolean = n => n === true || n === false;
 const isHex = n => !(n.length % 2) && /^[0-9A-F]*$/i.test(n);
 const isHexString = n => typeof n === 'string' && isHex(n);
 const isTypeNumber = n => typeof n === 'string' && /^\d+$/.test(n);
@@ -29,6 +30,7 @@ const type = 'default';
       encrypted_data: <Encrypted Data Hex String>
       relay_key: <Blinded Relaying Public Key Into Destination Hex String>
     }]
+    [is_large]: <Use Large Onion Message Size Bool>
     key: <Message Path Key Hex String>
     lnd: <Authenticated LND API Object>
     [message]: {
@@ -44,13 +46,19 @@ const type = 'default';
     [reply]: <Reply Identifier Hex String>
   }
 */
-module.exports = ({inbound, key, lnd, message, outbound, reply}, cbk) => {
+module.exports = (args, cbk) => {
+  const {inbound, key, lnd, message, outbound, reply} = args;
+
   return new Promise((resolve, reject) => {
     return asyncAuto({
       // Check arguments
       validate: cbk => {
         if (!isArray(inbound)) {
           return cbk([400, 'ExpectedArrayOfInboundRelayKeysToSendMessage']);
+        }
+
+        if (args.is_large !== undefined && !isBoolean(args.is_large)) {
+          return cbk([400, 'ExpectedBooleanIsLargeFlagToSendMessage']);
         }
 
         if (!key) {
@@ -90,7 +98,15 @@ module.exports = ({inbound, key, lnd, message, outbound, reply}, cbk) => {
         const records = [message].filter(n => !!n);
 
         try {
-          const path = onionForPath({inbound, key, outbound, records, reply});
+          const path = onionForPath({
+            inbound,
+            key,
+            outbound,
+            records,
+            reply,
+            // Use the large onion size even when the payloads fit regular size
+            is_large: args.is_large,
+          });
 
           return {key: path.key, onion: path.onion, reply: path.id};
         } catch (err) {

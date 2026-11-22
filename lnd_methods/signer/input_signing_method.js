@@ -6,14 +6,11 @@ const v1ScriptSpend = 3;
 /** Determine a signing method for an input
 
   {
-    input: [{
+    input: {
       [root_hash]: <Taproot Root Hash Hex String>
       [witness_script]: <Witness Script Hex String>
-    }]
-    [outputs]: [{
-      pk_script: <UTXO Output Script Buffer Object>
-      value: <UTXO Tokens Number>
-    }]
+    }
+    is_taproot: <Input Spends Taproot Output Bool>
   }
 
   @returns
@@ -21,9 +18,9 @@ const v1ScriptSpend = 3;
     method: <Signing Method Number>
   }
 */
-module.exports = ({input, outputs}, cbk) => {
-  // Exit early when lack of previous outputs indicates a v0 spend
-  if (!outputs) {
+module.exports = ({input, is_taproot}) => {
+  // Exit early when the input spends a SegWit v0 output
+  if (!is_taproot) {
     return {method: v0SpendMethod};
   }
 

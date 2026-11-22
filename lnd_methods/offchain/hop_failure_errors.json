@@ -1,0 +1,30 @@
+{
+  "ExpectedDecodableOnionToFindErringHop": [
+    503,
+    "ExpectedDecodableForwardOnionToRejectForward"
+  ],
+  "ExpectedFailureReasonForIntermediateHopFailure": [
+    400,
+    "ExpectedFailureReasonToRejectAsIntermediateHop"
+  ],
+  "ExpectedFinalErringHopWithReasonForHopFailure": [
+    400,
+    "ExpectedFinalHopForFailureReasonToRejectForward"
+  ],
+  "ExpectedKnownFailureReasonForHopFailure": [
+    400,
+    "ExpectedKnownFailureReasonToRejectForward"
+  ],
+  "ExpectedSecretMatchingOnionToFindErringHop": [
+    400,
+    "ExpectedFailureAuthenticationMatchingOnionToRejectForward"
+  ],
+  "UnexpectedBlockHeightForHopFailure": [
+    400,
+    "UnexpectedFailureHeightToRejectForward"
+  ],
+  "UnexpectedSecretAfterFinalHopToFindErringHop": [
+    400,
+    "UnexpectedFailureAuthenticationPastFinalHopToRejectForward"
+  ]
+}

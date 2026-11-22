@@ -1,10 +1,7 @@
 const {join} = require('path');
 
-const grpc = require('@grpc/grpc-js');
-const {loadSync} = require('@grpc/proto-loader');
-
+const apiForProto = require('./api_for_proto');
 const {defaultSocket} = require('./../grpc');
-const grpcOptions = require('./grpc_options');
 const grpcSsl = require('./grpc_ssl');
 const {grpcSslCipherSuites} = require('./../grpc');
 const {keepaliveTimeMs} = require('./../grpc');
@@ -59,15 +56,15 @@ module.exports = ({cert, path, socket}) => {
 
       const file = protoFiles[service];
 
-      const protoPath = !!path ? join(path, file) : pathToProto(file);
-
-      const rpc = grpc.loadPackageDefinition(loadSync(protoPath, grpcOptions));
-
-      services[type] = new rpc[packageTypes[service]][service](
-        lndSocket,
+      services[type] = apiForProto({
         credentials,
-        params
-      );
+        params,
+        service,
+        is_cached: !path,
+        path: !!path ? join(path, file) : pathToProto(file),
+        socket: lndSocket,
+        type: packageTypes[service],
+      });
 
       return services;
     },

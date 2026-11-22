@@ -23,8 +23,6 @@ const notFoundIndex = -1;
 const {now} = Date;
 const nsAsMs = ns => Number(BigInt(ns) / BigInt(1e6));
 const payHashLength = Buffer.alloc(32).length;
-const timeoutError = 'payment attempt not completed before timeout';
-const unknownWireError = 'unknown wire error';
 
 /** Subscribe to the attempts of paying via specified routes
 
@@ -271,14 +269,6 @@ module.exports = args => {
           route: rpcRoute,
         },
         (err, res) => {
-          if (!!err && err.details === unknownWireError) {
-            return cbk(null, {});
-          }
-
-          if (!!err && err.details === timeoutError) {
-            return cbk(null, {});
-          }
-
           if (!!err) {
             return cbk([503, 'UnexpectedErrorWhenPayingViaRoute', {err}]);
           }

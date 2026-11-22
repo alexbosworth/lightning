@@ -7,6 +7,8 @@ const defaultKeyFamily = 6;
 const defaultKeyIndex = 0;
 const {isBuffer} = Buffer;
 const isHex = n => !(n.length % 2) && /^[0-9A-F]*$/i.test(n);
+const isNumber = n => typeof n === 'number';
+const keyFamily = n => isNumber(n) ? n : defaultKeyFamily;
 const method = 'deriveSharedKey';
 const type = 'signer';
 const unimplementedError = 'unknown service signrpc.Signer';
@@ -52,7 +54,8 @@ module.exports = (args, cbk) => {
         return args.lnd[type][method]({
           ephemeral_pubkey: Buffer.from(args.partner_public_key, 'hex'),
           key_loc: {
-            key_family: args.key_family || defaultKeyFamily,
+            // An explicit zero key family is the multisig family, not default
+            key_family: keyFamily(args.key_family),
             key_index: args.key_index || defaultKeyIndex,
           },
         },

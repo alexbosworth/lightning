@@ -23,6 +23,16 @@ const type = 'default';
 
   LND must be running with "RPC middleware" enabled: `rpcmiddleware.enable=1`
 
+  Only `OpenChannel`, `OpenChannelSync`, `CloseChannel` and `SendToRouteV2`
+  requests can be intercepted. Other requests, like `BatchOpenChannel`, are
+  emitted as `request` events and accepted.
+
+  Requests are let through while the subscription is not connected, unless LND
+  lists its `id` as mandatory: `rpcmiddleware.addmandatory=<id>`. Without an
+  `id` a random name is used, so it cannot be mandatory.
+
+  Events carry the full macaroon of the caller: treat them as secrets
+
   This method is not supported in LND 0.13.4 and below
 
   `description` is not supported on LND 0.16.4 and below

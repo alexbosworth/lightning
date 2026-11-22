@@ -10,6 +10,8 @@ export type SendMessageArgs = AuthenticatedLightningArgs<{
     /** Blinded Relaying Public Key Into Destination Hex String */
     relay_key: string;
   }[];
+  /** Use Large Onion Message Size Bool */
+  is_large?: boolean;
   /** Message Path Key Hex String */
   key: string;
   message?: {

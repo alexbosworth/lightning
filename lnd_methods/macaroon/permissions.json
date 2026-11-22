@@ -5,7 +5,7 @@
   "info:write": "is_ok_to_stop_daemon",
   "invoices:read": "is_ok_to_get_invoices",
   "invoices:write": "is_ok_to_create_invoices",
-  "macaroon:generate": "is_ok_to_grant_access",
+  "macaroon:generate": "is_ok_to_create_macaroons",
   "macaroon:read": "is_ok_to_get_access_ids",
   "macaroon:write": "is_ok_to_revoke_access_ids",
   "message:read": "is_ok_to_verify_messages",

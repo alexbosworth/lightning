@@ -83,28 +83,11 @@ const tests = [
     args: {
       lnd: {
         default: {deletePayment},
-        router: {
-          sendToRouteV2: ({}, cbk) => cbk({details: 'unknown wire error'}),
-        },
+        router: {sendToRouteV2: ({}, cbk) => cbk(null, {})},
       },
       routes: [route],
     },
-    description: 'There is no result on unknown wire errors',
-    expected: {attempts: [{route}], failures: []},
-  },
-  {
-    args: {
-      lnd: {
-        default: {deletePayment},
-        router: {
-          sendToRouteV2: ({}, cbk) => cbk({
-            details: 'payment attempt not completed before timeout',
-          }),
-        },
-      },
-      routes: [route],
-    },
-    description: 'There is no result on a timeout error',
+    description: 'There is no result on an attempt without a result',
     expected: {attempts: [{route}], failures: []},
   },
   {
@@ -451,7 +434,7 @@ const tests = [
         default: {deletePayment},
         router: {
           sendToRouteV2: ({}, cbk) => {
-            return setTimeout(() => cbk({details: 'unknown wire error'}), 100);
+            return setTimeout(() => cbk(null, {}), 100);
           },
         },
       },

@@ -2,7 +2,11 @@ const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
 const getWalletInfo = require('./../info/get_wallet_info');
+const {isLnd} = require('./../../lnd_requests');
 const subscribeToBlocks = require('./../onchain/subscribe_to_blocks');
+
+const blocksMethod = 'registerBlockEpochNtfn';
+const blocksType = 'chain';
 
 /** Lookup the current best block height
 
@@ -34,6 +38,11 @@ module.exports = ({lnd}, cbk) => {
 
       // Try and get the latest block via the block subscription
       getHeight: ['validate', ({}, cbk) => {
+        // Exit early when there is no block subscription to get the height
+        if (!isLnd({lnd, method: blocksMethod, type: blocksType})) {
+          return cbk();
+        }
+
         const sub = subscribeToBlocks({lnd});
 
         sub.once('error', err => cbk());

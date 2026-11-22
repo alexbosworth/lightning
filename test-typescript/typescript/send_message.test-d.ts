@@ -10,7 +10,7 @@ const message = {type: '65537', value: '00'};
 const outbound = ['peerkey'];
 const reply = ['replykey'];
 const args = {inbound, key, lnd, outbound};
-const withOptions: SendMessageArgs = {...args, message, reply};
+const withOptions: SendMessageArgs = {...args, message, reply, is_large: true};
 
 expectType<typeof sendMessage>()(sendMessageFromRoot);
 
@@ -44,6 +44,8 @@ sendMessage({...args, message: {type: '65537', value: 0}});
 sendMessage({...args, outbound: [1]});
 // @ts-expect-error
 sendMessage({...args, reply: 'replykey'});
+// @ts-expect-error
+sendMessage({...args, is_large: 'true'});
 
 expectType<Promise<SendMessageResult>>()(sendMessage(args));
 expectType<Promise<SendMessageResult>>()(sendMessage({...args, message}));

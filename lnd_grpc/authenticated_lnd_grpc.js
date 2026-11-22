@@ -1,11 +1,8 @@
 const {join} = require('path');
 
-const {loadSync} = require('@grpc/proto-loader');
-
 const apiForProto = require('./api_for_proto');
 const {defaultSocket} = require('./../grpc');
 const grpcCredentials = require('./grpc_credentials');
-const grpcOptions = require('./grpc_options');
 const {grpcSslCipherSuites} = require('./../grpc');
 const {keepaliveTimeMs} = require('./../grpc');
 const {keepaliveTimeoutMs} = require('./../grpc');
@@ -61,7 +58,7 @@ module.exports = ({cert, macaroon, path, socket}) => {
   const params = {
     'grpc.keepalive_time_ms': keepaliveTimeMs,
     'grpc.keepalive_timeout_ms': keepaliveTimeoutMs,
-    'grpc.max_receive_message_length': -1,
+    'grpc.max_receive_message_length': maxReceiveMessageLength,
     'grpc.max_send_message_length': -1,
   };
 
@@ -76,6 +73,7 @@ module.exports = ({cert, macaroon, path, socket}) => {
         credentials,
         params,
         service,
+        is_cached: !path,
         path: !!path ? join(path, file) : pathForProto(file),
         socket: lndSocket,
         type: packageTypes[service],

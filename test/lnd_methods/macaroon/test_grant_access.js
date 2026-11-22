@@ -107,6 +107,26 @@ const tests = [
   },
   {
     args: {
+      is_ok_to_create_macaroons: true,
+      lnd: {
+        default: {
+          bakeMacaroon: (args, cbk) => {
+            const [{action, entity}] = args.permissions;
+
+            if (action !== 'generate' || entity !== 'macaroon') {
+              return cbk('ExpectedPermissionEntity');
+            }
+
+            return cbk(null, {macaroon: '00'});
+          },
+        },
+      },
+    },
+    description: 'Access to create macaroons is granted',
+    expected: {macaroon: 'AA=='},
+  },
+  {
+    args: {
       lnd: {default: {bakeMacaroon: ({}, cbk) => cbk(null, {macaroon: '00'})}},
       methods: ['grantAccess'],
     },

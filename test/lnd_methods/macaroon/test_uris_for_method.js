@@ -17,6 +17,26 @@ const tests = [
     error: 'ExpectedKnownMethodNameToDeriveMacaroonUris',
   },
   {
+    args: {method: 'getWalletStatus'},
+    description: 'A method that needs no macaroon is not a known method',
+    error: 'ExpectedKnownMethodNameToDeriveMacaroonUris',
+  },
+  {
+    args: {method: 'deleteForwardingReputations'},
+    description: 'Resetting forwarding reputations is a router method',
+    expected: {uris: ['/routerrpc.Router/ResetMissionControl']},
+  },
+  {
+    args: {method: 'getMinimumRelayFee'},
+    description: 'The minimum relay fee is a wallet fee estimate',
+    expected: {uris: ['/walletrpc.WalletKit/EstimateFee']},
+  },
+  {
+    args: {method: 'getSweepTransactions'},
+    description: 'Sweep transactions are listed by the wallet',
+    expected: {uris: ['/walletrpc.WalletKit/ListSweeps']},
+  },
+  {
     args: {method: 'getPayment'},
     description: 'Router server URI is returned',
     expected: {uris: ['/routerrpc.Router/TrackPaymentV2']},

@@ -58,6 +58,16 @@ const tests = [
     },
   },
   {
+    args: {
+      lnd: {default: {getInfo: ({}, cbk) => cbk(null, getInfoResponse)}},
+    },
+    description: 'Got height from getInfo without a block subscription',
+    expected: {
+      current_block_hash: Buffer.alloc(1).toString('hex'),
+      current_block_height: 1,
+    },
+  },
+  {
     args: {lnd: makeLnd({})},
     description: 'Got height',
     expected: {

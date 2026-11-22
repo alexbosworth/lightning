@@ -4,13 +4,16 @@ const test = require('node:test');
 
 const {diffieHellmanComputeSecret} = require('./../../../');
 
-const makeLnd = (err, res) => {
-  return {signer: {deriveSharedKey: ({}, cbk) => cbk(err, res)}};
+// The derived shared key is the key family and key index that derived it
+const deriveSharedKey = ({key_loc}, cbk) => {
+  const shared_key = Buffer.from([key_loc.key_family, key_loc.key_index]);
+
+  return cbk(null, {shared_key});
 };
 
 const makeArgs = ({override}) => {
   const args = {
-    lnd: makeLnd(null, {shared_key: Buffer.alloc(32)}),
+    lnd: {signer: {deriveSharedKey}},
     partner_public_key: '00',
   };
 
@@ -77,10 +80,18 @@ const tests = [
   },
   {
     args: makeArgs({}),
-    description: 'Secret is calculated',
-    expected: {
-      secret: '0000000000000000000000000000000000000000000000000000000000000000',
-    },
+    description: 'Secret is calculated with the node identity key',
+    expected: {secret: '0600'},
+  },
+  {
+    args: makeArgs({override: {key_family: 0}}),
+    description: 'Secret is calculated with the zero key family',
+    expected: {secret: '0000'},
+  },
+  {
+    args: makeArgs({override: {key_family: 3, key_index: 2}}),
+    description: 'Secret is calculated with a chosen key',
+    expected: {secret: '0302'},
   },
 ];
 

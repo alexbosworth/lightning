@@ -1,0 +1,6 @@
+{
+  "invalid_onion_hmac": "INVALID_ONION_HMAC",
+  "invalid_onion_key": "INVALID_ONION_KEY",
+  "invalid_onion_version": "INVALID_ONION_VERSION",
+  "temporary_channel_failure": "TEMPORARY_CHANNEL_FAILURE"
+}

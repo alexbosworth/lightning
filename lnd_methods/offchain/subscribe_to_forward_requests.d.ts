@@ -1,7 +1,17 @@
 import {AuthenticatedLightningSubscription} from '../../typescript';
 
+export type SubscribeToForwardRequestsFailureReason =
+  | 'invalid_onion_hmac'
+  | 'invalid_onion_key'
+  | 'invalid_onion_version'
+  | 'mpp_timeout'
+  | 'permanent_node_failure'
+  | 'temporary_channel_failure'
+  | 'temporary_node_failure'
+  | 'unknown_payment_hash';
+
 export type SubscribeToForwardRequestsForwardRequestEvent = {
-  accept: () => void;
+  accept: () => Promise<void>;
   /** Difference Between Out and In CLTV Height */
   cltv_delta: number;
   /** Routing Fee Tokens Rounded Down */
@@ -27,9 +37,16 @@ export type SubscribeToForwardRequestsForwardRequestEvent = {
   /** Requested Outbound Channel Standard Format Id */
   out_channel: string;
   /** Reject Forward */
-  reject: () => void;
+  reject: (args?: {
+    /** Hop Onion Shared Secret Hex */
+    failure_authentication?: string[];
+    /** Unknown Payment Hash Failure Block Height */
+    failure_height?: number;
+    /** Failure Reason */
+    failure_reason?: SubscribeToForwardRequestsFailureReason;
+  }) => Promise<void>;
   /** Short Circuit */
-  settle: (args: {secret: string}) => void;
+  settle: (args: {secret: string}) => Promise<void>;
   /** CLTV Timeout Height */
   timeout: number;
   /** Tokens to Forward to Next Peer Rounded Down */
@@ -38,16 +55,57 @@ export type SubscribeToForwardRequestsForwardRequestEvent = {
 
 /**
  * Subscribe to requests to forward payments
- * 
+ *
  * Note that the outbound channel is only the requested channel, another may be
 selected internally to complete the forward.
  *
- * Invalid requests where the outbound amount exceeds the inbound HTLC amount or
-the outbound CLTV exceeds the inbound CLTV cannot be forwarded and are not
-emitted, they are released for LND to fail
+ * Invalid requests that have invalid fees or CLTVs cannot be forwarded and are
+not emitted, they are released for LND to fail
+ *
+ * Rejecting with `failure_authentication` fails the forward back as a hop
+further along the route. `failure_authentication` is the onion shared
+secrets of the hops from the next hop to the hop the failure is returned
+from, so the payer authenticates the failure as coming from that hop. Each
+shared secret is the SHA256 hash of the compressed ECDH point of the hop key
+and the onion ephemeral public key, the 33 bytes after the onion version
+byte, like how `diffieHellmanComputeSecret` derives it. `decryptPaymentOnion`
+in bolt04 gives the onion for each further hop.
+ *
+ * `failure_reason` is the reason the forward failed:
+ * - Without `failure_authentication`, failing as this node:
+ *   - `temporary_channel_failure`: The default
+ *   - `invalid_onion_hmac`, `invalid_onion_key`, `invalid_onion_version`
+ * - When the hop the failure is returned from is the final hop:
+ *   - `unknown_payment_hash`: The default
+ *   - `mpp_timeout`, `temporary_node_failure`, `permanent_node_failure`
+ * - When it is not the final hop, a reason is required:
+ *   - `temporary_node_failure`, `permanent_node_failure`
+ *
+ * `failure_height` is the block height reported with an
+`unknown_payment_hash` failure, and is only for that failure reason. The
+payer uses it to tell an unknown payment apart from a payment that arrived
+too close to its expiry. When it is not specified, the current block height
+of the intercepting node is used. `unknown_payment_hash` is BOLT 4
+`incorrect_or_unknown_payment_details`.
+ *
+ * Each shared secret is checked against its layer of the `onion`. Forwards
+into a blinded path are not supported: hops of a blinded path use blinded
+keys.
+ *
+ * The subscription is cancelled when its last listener is removed, once the
+forwards it emitted are resolved. Forwards without a listener are resumed.
+ *
+ * A forward is resolved once: accepting, rejecting or settling a forward that
+is already resolved, or that is still being resolved, returns an error, as
+does resolving after the stream to LND ended. When a resolution is not made
+the returned Promise is rejected with an error and the forward stays held
+to be resolved again, or is failed back if the listener threw.
+ *
+ * `secret` is the preimage of the payment hash of the forward.
  *
  * Requires `offchain:read`, `offchain:write` permission
  *
- * `onion` is not supported in LND 0.11.1 and below
+ * Requires `onchain:read` or `info:read` permission when rejecting with an
+`unknown_payment_hash` failure without a `failure_height`
  */
 export const subscribeToForwardRequests: AuthenticatedLightningSubscription;

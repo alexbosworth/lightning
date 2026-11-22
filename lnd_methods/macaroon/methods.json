@@ -75,7 +75,7 @@
   },
   "deleteForwardingReputations": {
     "method": "ResetMissionControl",
-    "type": "default"
+    "type": "router"
   },
   "deletePayment": {
     "method": "DeletePayment",
@@ -239,6 +239,10 @@
     "method": "ListPermissions",
     "type": "default"
   },
+  "getMinimumRelayFee": {
+    "method": "EstimateFee",
+    "type": "wallet"
+  },
   "getNetworkCentrality": {
     "method": "GetNodeMetrics",
     "type": "default"
@@ -314,7 +318,7 @@
   },
   "getSweepTransactions": {
     "method": "ListSweeps",
-    "type": "default"
+    "type": "wallet"
   },
   "getTowerServerInfo": {
     "method": "GetInfo",
@@ -325,10 +329,6 @@
     "type": "default"
   },
   "getWalletInfo": {
-    "method": "GetInfo",
-    "type": "default"
-  },
-  "getWalletStatus": {
     "method": "GetInfo",
     "type": "default"
   },
@@ -491,6 +491,7 @@
     "type": "default"
   },
   "subscribeToForwardRequests": {
+    "depends_on": ["getHeight"],
     "method": "HtlcInterceptor",
     "type": "router"
   },

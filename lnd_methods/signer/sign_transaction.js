@@ -7,15 +7,19 @@ const {isLnd} = require('./../../lnd_requests');
 const bufferAsHex = buffer => buffer.toString('hex');
 const hexAsBuffer = hex => Buffer.from(hex || '', 'hex');
 const {isArray} = Array;
-const isV1 = scriptHex => scriptHex.length === 68 && /5120/.test(scriptHex);
+const isV1 = scriptHex => /^5120[0-9A-F]{64}$/i.test(scriptHex);
 const method = 'signOutputRaw';
 const notFound = -1;
+const range = n => [...Array(n).keys()];
 const type = 'signer';
 const unimplementedError = '12 UNIMPLEMENTED: unknown service signrpc.Signer';
 
 /** Sign transaction
 
   `spending` is required for non-internal inputs for a Taproot signature
+
+  `spending` is the outputs spent by the inputs that are not signed, in the
+  order of those inputs in the transaction
 
   Requires LND built with `signrpc` build tag
 
@@ -70,19 +74,34 @@ module.exports = ({inputs, lnd, spending, transaction}, cbk) => {
 
       // Derive the previous outputs set for Taproot spends
       outputs: ['validate', ({}, cbk) => {
-        const outputs = [].concat(inputs).concat(spending || []).map(utxo => ({
-          pk_script: hexAsBuffer(utxo.output_script),
-          value: utxo.output_tokens,
-        }));
+        const spends = [].concat(spending || []);
 
-        const v1Spends = outputs.filter(n => isV1(bufferAsHex(n.pk_script)));
+        const scripts = inputs.concat(spends).map(n => n.output_script);
 
         // Exit early when there is no need to provide prev outs, non-taproot
-        if (!v1Spends.length) {
+        if (!scripts.filter(isV1).length) {
           return cbk();
         }
 
-        return cbk(null, outputs);
+        const count = inputs.length + spends.length;
+        const signedAt = vin => inputs.find(n => n.vin === vin);
+
+        // Spends of inputs that are not signed go where no input is signed
+        const unsigned = range(count).filter(vin => !signedAt(vin));
+
+        // LND reads each previous output at the position of its input
+        const spent = range(count).map(vin => {
+          return signedAt(vin) || spends[unsigned.indexOf(vin)];
+        });
+
+        if (spent.includes(undefined)) {
+          return cbk([400, 'ExpectedSpendingForEveryInputToSignTaproot']);
+        }
+
+        return cbk(null, spent.map(utxo => ({
+          pk_script: hexAsBuffer(utxo.output_script),
+          value: utxo.output_tokens,
+        })));
       }],
 
       // Get signatures
@@ -104,7 +123,11 @@ module.exports = ({inputs, lnd, spending, transaction}, cbk) => {
                 value: input.output_tokens,
               },
               sighash: input.sighash,
-              sign_method: inputSigningMethod({input, outputs}).method,
+              sign_method: inputSigningMethod({
+                input,
+                // An input is signed as Taproot when spending a Taproot output
+                is_taproot: isV1(input.output_script),
+              }).method,
               tap_tweak: hexAsBuffer(input.root_hash),
               witness_script: hexAsBuffer(input.witness_script),
             };
