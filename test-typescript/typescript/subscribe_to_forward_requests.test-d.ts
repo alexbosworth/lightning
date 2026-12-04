@@ -4,6 +4,7 @@ import {AuthenticatedLnd} from '../../lnd_grpc';
 import {
   subscribeToForwardRequests,
   SubscribeToForwardRequestsForwardRequestEvent,
+  SubscribeToForwardRequestsSubscription,
 } from '../../lnd_methods';
 
 const lnd = {} as AuthenticatedLnd;
@@ -13,7 +14,12 @@ subscribeToForwardRequests();
 // @ts-expect-error
 subscribeToForwardRequests({});
 
-expectType<events.EventEmitter>()(subscribeToForwardRequests({lnd}));
+const sub = subscribeToForwardRequests({lnd});
+const emitter: events.EventEmitter = sub;
+
+expectType<SubscribeToForwardRequestsSubscription>()(sub);
+expectType<void>()(sub.cancel());
+expectType<events.EventEmitter>()(emitter);
 
 const request = {} as SubscribeToForwardRequestsForwardRequestEvent;
 

@@ -13,6 +13,7 @@ const paymentRequestDetails = require('./payment_request_details');
 const pendingAsPendingChannels = require('./pending_as_pending_channels');
 const pendingFromPayment = require('./pending_from_payment');
 const policyFromChannelUpdate = require('./policy_from_channel_update');
+const resolutionFromHtlcEvent = require('./resolution_from_htlc_event');
 const routesFromQueryRoutes = require('./routes_from_query_routes');
 const routingFailureFromHtlc = require('./routing_failure_from_htlc');
 const rpcAddressesAsAddresses = require('./rpc_addresses_as_addresses');
@@ -61,6 +62,7 @@ module.exports = {
   pendingAsPendingChannels,
   pendingFromPayment,
   policyFromChannelUpdate,
+  resolutionFromHtlcEvent,
   routesFromQueryRoutes,
   routingFailureFromHtlc,
   rpcAddressesAsAddresses,

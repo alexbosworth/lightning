@@ -9,7 +9,9 @@ const {paymentOnion} = require('./../fixtures');
 const {subscribeToForwardRequests} = require('./../../../');
 const {subscriptionEvents} = require('./../macros');
 
+const canceled = {code: 1, details: 'Cancelled on client'};
 const circuitKey = {chan_id: '1', htlc_id: '0'};
+const ended = [503, 'ExpectedOpenStreamToResolveForwardRequest'];
 const err = 'err';
 const fail = {action: 'FAIL', incoming_circuit_key: circuitKey};
 const [finalSecret] = paymentOnion.secrets.slice().reverse();
@@ -98,21 +100,67 @@ const finalHopFailure = hopFailure({
 });
 
 // Resolve a request as its case says, in order, leaving the request details
-const resolveRequest = ({resolving, unlisten}) => {
+const resolveRequest = ({cancel, resolving, unlisten}) => {
   return ({accept, reject, settle, ...request}) => {
-    const actions = {accept, reject, settle, unlisten};
+    const actions = {accept, cancel, reject, settle, unlisten};
     const failures = [];
 
     // The first resolution is made before the listener returns
     (resolving || []).reduce((resolved, [action, args]) => {
       const failed = err => failures.push([action, err]);
 
-      return resolved.then(() => actions[action](args)).catch(failed);
+      return resolved.then(async () => actions[action](args)).catch(failed);
     },
     {then: start => start()});
 
     return {...request, failures};
   };
+};
+
+// Record writes as well as events and cancellation for a forward subscription
+const forwardRequestEvents = async ({args, failing_writes, ...scenario}) => {
+  const failing = failing_writes || Number();
+  const subscription = {};
+  const writes = [];
+
+  const cancel = () => subscription.emitter.cancel();
+
+  // A listener can remove every listener while it holds a forward
+  const unlisten = async () => {
+    return ['error', forwardRequest].forEach(event => {
+      return subscription.emitter.removeAllListeners(event);
+    });
+  };
+
+  const got = await subscriptionEvents({
+    ...scenario,
+    events: ['error', forwardRequest],
+    handling: {
+      [forwardRequest]: resolveRequest({cancel, unlisten, ...scenario}),
+    },
+    subscribe: stream => {
+      // The first writes of a case fail to send
+      stream.write = (write, cbk = () => {}) => {
+        writes.push(write);
+
+        return cbk(writes.length > failing ? undefined : err);
+      };
+
+      subscription.emitter = subscribeToForwardRequests({
+        ...args,
+        lnd: {
+          chain: {registerBlockEpochNtfn: blocks},
+          router: {htlcInterceptor: () => stream},
+        },
+      });
+
+      stream.on('cancel', cancel);
+
+      return subscription.emitter;
+    },
+  });
+
+  return {...got, writes};
 };
 
 const tests = [
@@ -454,14 +502,88 @@ const tests = [
   },
   {
     args: {},
-    description: 'The stream is cancelled once a held forward is resolved',
+    description: 'The stream is canceled once a held forward is resolved',
     expected: {cancels: ['cancel'], events: [emitted({})], writes: [resume]},
     resolving: [['unlisten'], ['accept']],
     stream: [['data', makeForwardRequest({})]],
   },
   {
     args: {},
-    description: 'The stream is cancelled once a held forward is failed back',
+    description: 'A failed write can be retried after removing listeners',
+    expected: {
+      cancels: ['cancel'],
+      events: [emitted({failures: [notSent('settle')]})],
+      writes: [settle, settle],
+    },
+    failing_writes: 1,
+    resolving: [['settle', {secret}], ['unlisten'], ['settle', {secret}]],
+    stream: [['data', makeForwardRequest({})]],
+  },
+  {
+    args: {},
+    description: 'A consumer can cancel after giving up on a held forward',
+    expected: {
+      cancels: ['cancel'],
+      events: [emitted({failures: [
+        notSent('accept'),
+        ['reject', [503, 'UnexpectedErrorRejectingForward', {err}]],
+        notSent('settle'),
+        ['accept', ended],
+      ]})],
+      writes: [resume, {
+        ...fail,
+        failure_code: 'INVALID_ONION_HMAC',
+        failure_message: undefined,
+      }, settle],
+    },
+    failing_writes: 3,
+    resolving: [
+      ['accept'],
+      ['reject', {failure_reason: 'invalid_onion_hmac'}],
+      ['settle', {secret}],
+      ['unlisten'],
+      ['cancel'],
+      ['cancel'],
+      ['accept'],
+    ],
+    stream: [['data', makeForwardRequest({})]],
+  },
+  {
+    args: {},
+    description: 'Cancellation stops delivery with listeners still attached',
+    expected: {
+      cancels: ['cancel'],
+      events: [
+        emitted({failures: [['reject', ended]]}),
+        {data: canceled, event: 'error'},
+      ],
+      writes: [],
+    },
+    resolving: [['cancel'], ['reject']],
+    stream: [
+      ['data', makeForwardRequest({})],
+      ['data', makeForwardRequest({})],
+      ['error', canceled],
+    ],
+  },
+  {
+    args: {},
+    description: 'Cancellation stops a rejection waiting on a height lookup',
+    expected: {
+      cancels: ['cancel'],
+      events: [emitted({
+        failures: [['reject', ended]],
+        hash: paymentOnion.hash,
+        onion: paymentOnion.final_onion,
+      })],
+      writes: [],
+    },
+    resolving: [['reject', {failure_authentication: [finalSecret]}]],
+    stream: [['data', finalHopForward], ['cancel']],
+  },
+  {
+    args: {},
+    description: 'The stream is canceled once a held forward is failed back',
     expected: {cancels: ['cancel'], events: [emitted({})], writes: [fail]},
     resolving: [['unlisten']],
     stream: [['data', makeForwardRequest({})]],
@@ -494,41 +616,9 @@ tests.forEach(({args, description, error, expected, ...scenario}) => {
       return;
     }
 
-    const failing = scenario.failing_writes || Number();
-    const subscription = {};
-    const writes = [];
+    const got = await forwardRequestEvents({args, ...scenario});
 
-    // A listener can remove every listener while it holds a forward
-    const unlisten = async () => {
-      return ['error', forwardRequest].forEach(event => {
-        return subscription.emitter.removeAllListeners(event);
-      });
-    };
-
-    const got = await subscriptionEvents({
-      ...scenario,
-      events: ['error', forwardRequest],
-      handling: {[forwardRequest]: resolveRequest({...scenario, unlisten})},
-      subscribe: stream => {
-        // The first writes of a case fail to send
-        stream.write = (write, cbk = () => {}) => {
-          writes.push(write);
-
-          return cbk(writes.length > failing ? undefined : 'err');
-        };
-
-        args.lnd = {
-          chain: {registerBlockEpochNtfn: blocks},
-          router: {htlcInterceptor: () => stream},
-        };
-
-        subscription.emitter = subscribeToForwardRequests(args);
-
-        return subscription.emitter;
-      },
-    });
-
-    deepStrictEqual({...got, writes}, {cancels: [], ...expected}, 'Events');
+    deepStrictEqual(got, {cancels: [], ...expected}, 'Events');
 
     return;
   });

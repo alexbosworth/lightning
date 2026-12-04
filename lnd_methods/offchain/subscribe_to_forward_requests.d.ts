@@ -1,4 +1,11 @@
-import {AuthenticatedLightningSubscription} from '../../typescript';
+import {EventEmitter} from 'events';
+
+import {AuthenticatedLightningArgs} from '../../typescript';
+
+export type SubscribeToForwardRequestsSubscription = EventEmitter & {
+  /** Close the interceptor stream immediately, even with held forwards. */
+  cancel: () => void;
+};
 
 export type SubscribeToForwardRequestsFailureReason =
   | 'invalid_onion_hmac'
@@ -92,8 +99,18 @@ of the intercepting node is used. `unknown_payment_hash` is BOLT 4
 into a blinded path are not supported: hops of a blinded path use blinded
 keys.
  *
- * The subscription is cancelled when its last listener is removed, once the
-forwards it emitted are resolved. Forwards without a listener are resumed.
+ * The subscription is canceled after its last `forward_request` listener is
+removed and its held forwards are resolved. Forwards without a listener are
+resumed while the stream is open.
+ *
+ * Call `cancel()` to close the stream immediately, including when giving up on
+held forwards after a write error. Repeated calls have no effect. The stream
+can report the gRPC `CANCELLED` status through the `error` event.
+ *
+ * On disconnect, LND resumes still-held off-chain HTLCs by default. With
+`requireinterceptor` enabled, LND replays them to a reconnecting interceptor
+and fails them back if they reach their auto-fail height while still held.
+On-chain HTLCs remain subject to on-chain resolution.
  *
  * A forward is resolved once: accepting, rejecting or settling a forward that
 is already resolved, or that is still being resolved, returns an error, as
@@ -108,4 +125,6 @@ to be resolved again, or is failed back if the listener threw.
  * Requires `onchain:read` or `info:read` permission when rejecting with an
 `unknown_payment_hash` failure without a `failure_height`
  */
-export const subscribeToForwardRequests: AuthenticatedLightningSubscription;
+export const subscribeToForwardRequests: (
+  args: AuthenticatedLightningArgs,
+) => SubscribeToForwardRequestsSubscription;

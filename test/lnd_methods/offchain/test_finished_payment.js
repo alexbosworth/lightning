@@ -53,6 +53,11 @@ const tests = [
     error: [503, 'UnexpectedOutcomeOfPayViaDetails'],
   },
   {
+    args: makeArgs({confirmed: undefined, failed: {is_canceled: true}}),
+    description: 'Canceled payment execution has its own failure',
+    error: [503, 'PaymentExecutionCanceled'],
+  },
+  {
     args: makeArgs({
       confirmed: undefined,
       failed: {is_insufficient_balance: true},

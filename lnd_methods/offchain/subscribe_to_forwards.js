@@ -7,13 +7,18 @@ const {emitSubscriptionEvent} = require('./../../grpc');
 const {forwardFromHtlcEvent} = require('./../../lnd_responses');
 const {handleRemoveListener} = require('./../../grpc');
 const {isLnd} = require('./../../lnd_requests');
+const {resolutionFromHtlcEvent} = require('./../../lnd_responses');
 
-const event = 'forward';
-const events = ['error', 'forward'];
+const events = ['error', 'forward', 'resolved', 'restarting', 'subscribed'];
+const forwardEvent = 'forward';
 const method = 'subscribeHtlcEvents';
+const resolvedEvent = 'resolved';
 const restartForwardListenerDelayMs = 1e3;
+const restartingEvent = 'restarting';
+const subscribedEvent = 'subscribed';
 const type = 'router';
 const unknownFailureMessage = '2 UNKNOWN: unknown failure detail type: <nil>';
+const updateEvents = ['forward', 'resolved', 'restarting', 'subscribed'];
 
 /** Subscribe to HTLC events
 
@@ -54,6 +59,23 @@ const unknownFailureMessage = '2 UNKNOWN: unknown failure detail type: <nil>';
     [timeout]: <Forward Timeout at Height Number>
     [tokens]: <Sending Tokens Number>
   }
+
+  // Final outcome of an incoming forward or receive, after its `forward`
+  @event 'resolved'
+  {
+    at: <HTLC Resolved At ISO 8601 Date String>
+    in_channel: <Inbound Standard Format Channel Id String>
+    in_payment: <Inbound Channel Payment Id Number>
+    is_onchain: <HTLC Was Resolved On Chain Bool>
+    is_settled: <HTLC Was Settled Bool>
+  }
+
+  // Events stopped and are restarting: those until `subscribed` are missed
+  @event 'restarting'
+
+  // LND started sending events, also after a restart: none are replayed
+  // Attach other listeners first: `once` on this alone cancels the stream
+  @event 'subscribed'
 */
 module.exports = ({lnd}) => {
   if (!isLnd({lnd, method, type})) {
@@ -71,38 +93,54 @@ module.exports = ({lnd}) => {
     return emitter.emit('error', err);
   };
 
-  const sub = lnd[type][method]({});
-
-  // Terminate subscription when all listeners are removed
-  handleRemoveListener({events, emitter, subscription: sub});
-
-  sub.on('data', data => {
-    // Exit early on subscribed events
+  // Relay an HTLC event of the first stream or of a restarted stream
+  const handleData = data => {
+    // Exit early when LND signals the start of the events of a stream
     if (!!data && !!data.subscribed_event) {
-      return;
-    }
-
-    if (!!data && !!data.final_htlc_event) {
-      return;
+      return emitSubscriptionEvent({emitter, event: subscribedEvent});
     }
 
     try {
-      emitSubscriptionEvent({
+      // Exit early when the event is the final outcome of an incoming HTLC
+      if (!!data && !!data.final_htlc_event) {
+        return emitSubscriptionEvent({
+          emitter,
+          data: resolutionFromHtlcEvent(data),
+          event: resolvedEvent,
+        });
+      }
+
+      return emitSubscriptionEvent({
         emitter,
-        event,
         data: forwardFromHtlcEvent(data),
+        event: forwardEvent,
       });
     } catch (err) {
-      emitErr([503, err.message]);
+      return emitErr([503, err.message]);
     }
+  };
 
-    return;
+  const sub = lnd[type][method]({});
+
+  // The stream that is open: the first stream, then its latest restart
+  const live = {subscription: sub};
+
+  // Terminate the open stream when all listeners are removed
+  handleRemoveListener({
+    emitter,
+    events,
+    subscription: {cancel: () => live.subscription.cancel()},
   });
+
+  sub.on('data', handleData);
 
   sub.on('error', err => {
     sub.removeAllListeners();
 
-    return emitErr(err);
+    emitErr(err);
+
+    // Signal that events are missed until the stream is restarted
+    return emitSubscriptionEvent({emitter, event: restartingEvent});
   });
 
   asyncDoUntil(
@@ -113,19 +151,9 @@ module.exports = ({lnd}) => {
 
       const subscription = lnd[type][method]({});
 
-      subscription.on('data', data => {
-        try {
-          emitSubscriptionEvent({
-            emitter,
-            event,
-            data: forwardFromHtlcEvent(data),
-          });
-        } catch (err) {
-          emitErr([503, err.message]);
-        }
+      live.subscription = subscription;
 
-        return;
-      });
+      subscription.on('data', handleData);
 
       subscription.on('error', err => {
         subscription.removeAllListeners();
@@ -135,15 +163,19 @@ module.exports = ({lnd}) => {
           emitErr(err);
         }
 
+        // Signal the restart, also for a failure that is not reported
+        emitSubscriptionEvent({emitter, event: restartingEvent});
+
         return setTimeout(cbk, restartForwardListenerDelayMs);
       });
     },
-    cbk => cbk(null, !emitter.listenerCount('forward')),
-    err => {
-      if (!!err) {
-        return emitErr(err);
-      }
+    cbk => {
+      // The subscription is over when nothing listens for HTLC updates
+      const listening = updateEvents.filter(n => emitter.listenerCount(n));
 
+      return cbk(null, !listening.length);
+    },
+    () => {
       emitter.emit('end', {});
 
       return;

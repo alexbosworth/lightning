@@ -54,8 +54,18 @@ const type = 'router';
   into a blinded path are not supported: hops of a blinded path use blinded
   keys.
 
-  The subscription is cancelled when its last listener is removed, once the
-  forwards it emitted are resolved. Forwards without a listener are resumed.
+  The subscription is canceled after its last `forward_request` listener is
+  removed and its held forwards are resolved. Forwards without a listener are
+  resumed while the stream is open.
+
+  Call `cancel()` to close the stream immediately, including when giving up on
+  held forwards after a write error. Repeated calls have no effect. The stream
+  can report the gRPC `CANCELLED` status through the `error` event.
+
+  On disconnect, LND resumes still-held off-chain HTLCs by default. With
+  `requireinterceptor` enabled, LND replays them to a reconnecting interceptor
+  and fails them back if they reach their auto-fail height while still held.
+  On-chain HTLCs remain subject to on-chain resolution.
 
   A forward is resolved once: accepting, rejecting or settling a forward that
   is already resolved, or that is still being resolved, returns an error, as
@@ -78,7 +88,7 @@ const type = 'router';
   <Error>
 
   @returns
-  <EventEmitter Object>
+  <EventEmitter Object with cancel: () => void>
 
   @event 'forward_request'
   {
@@ -113,11 +123,32 @@ module.exports = ({lnd}) => {
 
   const emitter = new EventEmitter();
   const held = new Set();
-  const stream = {is_cancelled: false, is_ended: false};
+  const stream = {is_ended: false};
   const sub = lnd[type][method]({});
 
   // Forwards cannot be resolved once the stream to LND has ended
-  ['end', 'error'].forEach(n => sub.on(n, () => stream.is_ended = true));
+  const end = () => {
+    stream.is_ended = true;
+    held.clear();
+
+    return;
+  };
+
+  ['end', 'error'].forEach(n => sub.on(n, end));
+
+  const cancel = () => {
+    // Exit early when the stream already ended or was canceled
+    if (stream.is_ended) {
+      return;
+    }
+
+    end();
+    sub.cancel();
+
+    return;
+  };
+
+  emitter.cancel = cancel;
 
   // Resolutions are only written while the stream to LND is open
   const writer = {
@@ -141,27 +172,23 @@ module.exports = ({lnd}) => {
 
   // Cancel the subscription without listeners or forwards left to resolve
   const cancelWhenIdle = () => {
-    // Exit early when there are still listeners
-    if (!!emitter.listenerCount(event)) {
+    // Exit early when a listener may still resolve a forward
+    if (!!emitter.listenerCount(event) || !!held.size) {
       return;
     }
 
-    // Exit early when a listener still has a held forward to resolve
-    if (!!held.size || stream.is_cancelled) {
-      return;
-    }
-
-    stream.is_cancelled = true;
-
-    sub.cancel();
-
-    return;
+    return cancel();
   };
 
   // Cancel the subscription when all listeners are removed
   emitter.on('removeListener', () => cancelWhenIdle());
 
   sub.on('data', data => {
+    // Exit early when data was buffered before the stream ended
+    if (stream.is_ended) {
+      return;
+    }
+
     const key = data.incoming_circuit_key;
 
     // A forward is resolved once, LND ends the stream on a second resolution
@@ -233,7 +260,7 @@ module.exports = ({lnd}) => {
 
       // Exit early and let LND fail requests that cannot possibly be forwarded
       if (isNegative(request.fee_mtokens) || isNegative(request.cltv_delta)) {
-        return sub.write({
+        return writer.write({
           action: forwardPaymentActions.accept,
           incoming_circuit_key: key,
         });
@@ -317,7 +344,7 @@ module.exports = ({lnd}) => {
       if (!resolution.is_resolved) {
         resolve();
 
-        sub.write({
+        writer.write({
           action: forwardPaymentActions.reject,
           incoming_circuit_key: key,
         });

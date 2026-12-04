@@ -37,9 +37,24 @@ export type SubscribeToForwardsForwardEvent = {
   tokens?: number;
 };
 
+export type SubscribeToForwardsResolvedEvent = {
+  /** HTLC Resolved At ISO 8601 Date */
+  at: string;
+  /** Inbound Standard Format Channel Id */
+  in_channel: string;
+  /** Inbound Channel Payment Id */
+  in_payment: number;
+  /** HTLC Was Resolved On Chain */
+  is_onchain: boolean;
+  /** HTLC Was Settled */
+  is_settled: boolean;
+};
+
 /**
  * Subscribe to HTLC events
  *
  * Requires `offchain:read` permission
+ *
+ * Note: LND 0.13.4 and below do not return `secret` for forwards
  */
 export const subscribeToForwards: AuthenticatedLightningSubscription;

@@ -13,7 +13,7 @@
     "@alexbosworth/blockchain": "5.0.0",
     "@grpc/grpc-js": "1.14.7",
     "@grpc/proto-loader": "0.8.1",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/ws": "8.18.2",
     "async": "3.2.6",
     "asyncjs-util": "1.2.12",
@@ -65,5 +65,5 @@
     "unit-tests": "node --test && npm run test:types"
   },
   "types": "index.d.ts",
-  "version": "14.1.0"
+  "version": "14.2.0"
 }

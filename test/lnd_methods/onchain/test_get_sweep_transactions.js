@@ -1,45 +1,61 @@
+const {componentsOfTransaction} = require('@alexbosworth/blockchain');
 const {deepStrictEqual} = require('node:assert').strict;
+const {idForTransaction} = require('@alexbosworth/blockchain');
 const {rejects} = require('node:assert').strict;
 const test = require('node:test');
+const {transactionFromComponents} = require('@alexbosworth/blockchain');
 
 const {getSweepTransactions} = require('./../../../lnd_methods');
-const {transaction, transactionInputId} = require('./../fixtures/transaction');
+const {transaction} = require('./../fixtures/transaction');
+const {transactionInputId} = require('./../fixtures/transaction');
 
-const makeDefault = overrides => {
-  const methods = {
-    getTransactions: ({}, cbk) => {
-      return cbk(null, {
-        transactions: [{
-          amount: '1',
-          block_hash: Buffer.alloc(32).toString('hex'),
-          block_height: 1,
-          dest_addresses: ['address'],
-          num_confirmations: 1,
-          previous_outpoints: [],
-          raw_tx_hex: transaction,
-          time_stamp: '1',
-          total_fees: '1',
-          tx_hash: Buffer.alloc(32).toString('hex'),
-        }],
-      });
-    },
-  };
+const defaultId = Buffer.alloc(32).toString('hex');
+const parent = componentsOfTransaction({transaction});
+const {id: parentId} = idForTransaction({transaction});
+const {transaction: sweep} = transactionFromComponents({
+  ...parent,
+  inputs: [{...parent.inputs[0], id: parentId}],
+});
+const {id: sweepId} = idForTransaction({transaction: sweep});
 
-  Object.keys(overrides).forEach(k => methods[k] = overrides[k]);
+const makeTransaction = overrides => ({
+  amount: '1',
+  block_hash: defaultId,
+  block_height: 1,
+  dest_addresses: ['address'],
+  num_confirmations: 1,
+  previous_outpoints: [],
+  raw_tx_hex: transaction,
+  time_stamp: '1',
+  total_fees: '1',
+  tx_hash: defaultId,
+  ...overrides,
+});
 
-  return methods;
-};
+const makeDefault = ({transactions = [makeTransaction({})]}) => ({
+  getTransactions: ({}, cbk) => cbk(null, {transactions}),
+});
 
-const makeWallet = overrides => {
-  const wallet = {
-    listSweeps: ({}, cbk) => cbk(null, {
-      transaction_ids: {transaction_ids: [Buffer.alloc(32).toString('hex')]},
-    }),
-  };
+const makeWallet = ({ids = [defaultId]}) => ({
+  listSweeps: ({}, cbk) => cbk(null, {
+    transaction_ids: {transaction_ids: ids},
+  }),
+});
 
-  Object.keys(overrides).forEach(k => wallet[k] = overrides[k]);
-
-  return wallet;
+const expectedSweep = {
+  transaction,
+  block_id: defaultId,
+  confirmation_count: 1,
+  confirmation_height: 1,
+  created_at: '1970-01-01T00:00:01.000Z',
+  description: undefined,
+  fee: 1,
+  id: defaultId,
+  is_confirmed: true,
+  is_outgoing: false,
+  output_addresses: ['address'],
+  spends: [{transaction_id: transactionInputId, transaction_vout: 0}],
+  tokens: 1,
 };
 
 const tests = [
@@ -90,24 +106,25 @@ const tests = [
   {
     args: {lnd: {default: makeDefault({}), wallet: makeWallet({})}},
     description: 'Sweep transactions are returned',
+    expected: {transactions: [expectedSweep]},
+  },
+  {
+    args: {
+      lnd: {
+        default: makeDefault({transactions: [
+          makeTransaction({tx_hash: parentId}),
+          makeTransaction({raw_tx_hex: sweep, tx_hash: sweepId}),
+        ]}),
+        wallet: makeWallet({ids: [sweepId]}),
+      },
+    },
+    description: 'A sweep includes the output amount of a known parent',
     expected: {
       transactions: [{
-        transaction,
-        block_id: Buffer.alloc(32).toString('hex'),
-        confirmation_count: 1,
-        confirmation_height: 1,
-        created_at: '1970-01-01T00:00:01.000Z',
-        description: undefined,
-        fee: 1,
-        id: Buffer.alloc(32).toString('hex'),
-        is_confirmed: true,
-        is_outgoing: false,
-        output_addresses: ['address'],
-        spends: [{
-          transaction_id: transactionInputId,
-          transaction_vout: 0,
-        }],
-        tokens: 1,
+        ...expectedSweep,
+        id: sweepId,
+        spends: [{tokens: 1, transaction_id: parentId, transaction_vout: 0}],
+        transaction: sweep,
       }],
     },
   },
