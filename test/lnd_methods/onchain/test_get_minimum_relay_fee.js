@@ -1,5 +1,5 @@
+const {deepStrictEqual} = require('node:assert').strict;
 const {rejects} = require('node:assert').strict;
-const {strictEqual} = require('node:assert').strict;
 const test = require('node:test');
 
 const {getMinimumRelayFee} = require('./../../../lnd_methods');
@@ -52,7 +52,7 @@ const tests = [
       },
     },
     description: 'Minimum tokens per vbyte are returned',
-    expected: {tokens_per_vbyte: 1},
+    expected: {mtokens_per_vbyte: 1000, tokens_per_vbyte: 1},
   },
 ];
 
@@ -63,7 +63,7 @@ tests.forEach(({args, description, error, expected}) => {
     } else {
       const res = await getMinimumRelayFee(args);
 
-      strictEqual(res.tokens_per_vbyte, expected.tokens_per_vbyte, 'Got rate');
+      deepStrictEqual(res, expected, 'Got rate');
     }
 
     return;

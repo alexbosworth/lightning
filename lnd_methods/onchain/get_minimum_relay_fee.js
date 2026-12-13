@@ -4,6 +4,7 @@ const {returnResult} = require('asyncjs-util');
 const {isLnd} = require('./../../lnd_requests');
 
 const method = 'estimateFee';
+const mtokensPerVbyteInTokenPerKw = 4;
 const target = 6;
 const type = 'wallet';
 const weightPerKWeight = 1e3;
@@ -23,6 +24,7 @@ const weightPerVByte = 4;
 
   @returns via cbk or Promise
   {
+    mtokens_per_vbyte: <Minimum Relayable Millitokens Per VByte Number>
     tokens_per_vbyte: <Minimum Relayable Tokens Per Virtual Byte Number>
   }
 */
@@ -57,7 +59,10 @@ module.exports = (args, cbk) => {
 
           const minPerVbyte = minPerKw * weightPerVByte / weightPerKWeight;
 
-          return cbk(null, {tokens_per_vbyte: minPerVbyte});
+          return cbk(null, {
+            mtokens_per_vbyte: minPerKw * mtokensPerVbyteInTokenPerKw,
+            tokens_per_vbyte: minPerVbyte,
+          });
         });
       }],
     },

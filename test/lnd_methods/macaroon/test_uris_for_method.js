@@ -22,6 +22,28 @@ const tests = [
     error: 'ExpectedKnownMethodNameToDeriveMacaroonUris',
   },
   {
+    args: {method: 'broadcastChainTransaction'},
+    description: 'Broadcasting can publish a package',
+    expected: {
+      uris: [
+        '/walletrpc.WalletKit/PublishTransaction',
+        '/walletrpc.WalletKit/SubmitPackage',
+      ],
+    },
+  },
+  {
+    args: {method: 'closeChannel'},
+    description: 'Closing a channel looks up pending channels',
+    expected: {
+      uris: [
+        '/lnrpc.Lightning/CloseChannel',
+        '/lnrpc.Lightning/ConnectPeer',
+        '/lnrpc.Lightning/GetChanInfo',
+        '/lnrpc.Lightning/PendingChannels',
+      ],
+    },
+  },
+  {
     args: {method: 'deleteForwardingReputations'},
     description: 'Resetting forwarding reputations is a router method',
     expected: {uris: ['/routerrpc.Router/ResetMissionControl']},

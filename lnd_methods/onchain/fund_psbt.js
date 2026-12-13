@@ -4,6 +4,7 @@ const {componentsOfTransaction} = require('@alexbosworth/blockchain');
 const {returnResult} = require('asyncjs-util');
 const {unsignedTxFromPsbt} = require('@alexbosworth/blockchain');
 
+const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const asOutpoint = n => `${n.transaction_id}:${n.transaction_vout}`;
@@ -13,7 +14,12 @@ const expirationAsDate = epoch => new Date(Number(epoch) * 1e3).toISOString();
 const hexFromBuffer = buffer => buffer.toString('hex');
 const {isArray} = Array;
 const {isBuffer} = Buffer;
+const isFeeMtokens = n => isSafeInteger(n) && n > 0;
+const {isFinite} = Number;
+const isFractional = n => isFinite(n) && !isInteger(n);
+const {isInteger} = Number;
 const isKnownChangeFormat = format => !format || format === 'p2tr';
+const {isSafeInteger} = Number;
 const method = 'fundPsbt';
 const notSupported = /unknown.*walletrpc.WalletKit/;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
@@ -40,8 +46,15 @@ const txIdFromBuffer = buffer => Buffer.from(buffer).reverse().toString('hex');
 
   `utxo_selection` is not supported in LND 0.17.5 and below
 
+  `fee_mtokens_per_vbyte` is an alternative to `fee_tokens_per_vbyte`, only
+  one of them can be set
+
+  A fractional `fee_tokens_per_vbyte` or a `fee_mtokens_per_vbyte` is rounded
+  up to whole tokens per 1000 weight units
+
   {
     [change_format]: <Change Address Address Format String>
+    [fee_mtokens_per_vbyte]: <Chain Fee Millitokens Per Virtual Byte Number>
     [fee_tokens_per_vbyte]: <Chain Fee Tokens Per Virtual Byte Number>
     [inputs]: [{
       transaction_id: <Unspent Transaction Id Hex String>
@@ -83,6 +96,17 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedKnownChangeFormatToFundPsbt']);
         }
 
+        const feeMtokens = args.fee_mtokens_per_vbyte;
+        const feeTokens = args.fee_tokens_per_vbyte;
+
+        if (feeMtokens !== undefined && feeTokens !== undefined) {
+          return cbk([400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth']);
+        }
+
+        if (feeMtokens !== undefined && !isFeeMtokens(feeMtokens)) {
+          return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedAuthenticatedLndToFundPsbt']);
         }
@@ -104,6 +128,19 @@ module.exports = (args, cbk) => {
 
       // Fee setting for the funded PSBT
       fee: ['validate', ({}, cbk) => {
+        const feeMtokens = args.fee_mtokens_per_vbyte;
+        const feeTokens = args.fee_tokens_per_vbyte;
+
+        // Exit early with a per kw fee rate when the rate is precise
+        if (!!feeMtokens || isFractional(feeTokens)) {
+          const {tokens_per_kw} = feeRateAsTokensPerKw({
+            mtokens_per_vbyte: feeMtokens,
+            tokens_per_vbyte: feeTokens,
+          });
+
+          return cbk(null, {fee_tokens_per_kw: tokens_per_kw});
+        }
+
         if (!!args.fee_tokens_per_vbyte) {
           return cbk(null, {fee_tokens_per_vbyte: args.fee_tokens_per_vbyte});
         }
@@ -171,6 +208,7 @@ module.exports = (args, cbk) => {
           min_confs: minConfs !== undefined ? minConfs : undefined,
           psbt: !!args.psbt ? Buffer.from(args.psbt, 'hex') : undefined,
           raw: funding || undefined,
+          sat_per_kw: fee.fee_tokens_per_kw || undefined,
           sat_per_vbyte: fee.fee_tokens_per_vbyte || undefined,
           spend_unconfirmed: minConfs === Number() || undefined,
           target_conf: fee.target_confirmations || undefined,

@@ -9,6 +9,8 @@ export type GetChainFeeRateArgs = AuthenticatedLightningArgs<{
 }>;
 
 export type GetChainFeeRateResult = {
+  /** Millitokens Per Virtual Byte */
+  mtokens_per_vbyte: number;
   /** Tokens Per Virtual Byte */
   tokens_per_vbyte: number;
 };

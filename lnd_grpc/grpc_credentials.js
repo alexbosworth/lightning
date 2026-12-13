@@ -2,18 +2,9 @@ const grpc = require('@grpc/grpc-js');
 
 const decodeSerialized = require('./decode_serialized');
 const grpcSsl = require('./grpc_ssl');
+const macaroonCredentials = require('./macaroon_credentials');
 
 const {combineChannelCredentials} = grpc.credentials;
-const {createFromMetadataGenerator} = grpc.credentials;
-const {Metadata} = grpc;
-
-const generate = macaroon => {
-  const metadata = new Metadata();
-
-  try { metadata.add('macaroon', macaroon.toString('hex')); } catch (err) {}
-
-  return metadata;
-};
 
 /** Credentials for gRPC
 
@@ -21,9 +12,6 @@ const generate = macaroon => {
     [cert]: <Base64 or Hex Serialized LND TLS Cert>
     [macaroon]: <Base64 or Hex Serialized Macaroon String>
   }
-
-  @throws
-  <Error>
 
   @returns
   {
@@ -35,16 +23,10 @@ module.exports = ({cert, macaroon}) => {
     return {credentials: grpcSsl({cert}).ssl};
   }
 
-  const mac = decodeSerialized({serialized: macaroon}).decoded;
+  const {decoded} = decodeSerialized({serialized: macaroon});
 
-  if (!mac) {
-    generate(mac);
-
-    throw new Error('ExpectedBase64OrHexEncodedMacaroonToCreateCredentials');
-  }
-
-  const creds = createFromMetadataGenerator((_, c) => c(null, generate(mac)));
+  const {credentials} = macaroonCredentials({macaroon: decoded});
   const {ssl} = grpcSsl({cert});
 
-  return {credentials: combineChannelCredentials(ssl, creds)};
+  return {credentials: combineChannelCredentials(ssl, credentials)};
 };

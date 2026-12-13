@@ -46,6 +46,7 @@ const type = 'default';
     }) -> {}
     capacity: <Capacity Tokens Number>
     chain: <Chain Id Hex String>
+    commit_fee_mtokens_per_vbyte: <Commitment Fee Millitokens Per VByte Number>
     commit_fee_tokens_per_vbyte: <Commitment Transaction Fee Number>
     csv_delay: <CSV Delay Blocks Number>
     id: <Request Id Hex String>
@@ -111,6 +112,7 @@ module.exports = ({lnd}) => {
         },
         capacity: request.capacity,
         chain: request.chain,
+        commit_fee_mtokens_per_vbyte: request.commit_fee_mtokens_per_vbyte,
         commit_fee_tokens_per_vbyte: request.commit_fee_tokens_per_vbyte,
         csv_delay: request.csv_delay,
         id: request.id,

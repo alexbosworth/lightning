@@ -1,145 +1,109 @@
 const {deepStrictEqual} = require('node:assert').strict;
-const EventEmitter = require('node:events');
-const {strictEqual} = require('node:assert').strict;
 const test = require('node:test');
+const {throws} = require('node:assert').strict;
 
 const {subscribeToPeers} = require('./../../../lnd_methods');
+const {subscriptionEvents} = require('./../macros');
 
-const makeLnd = overrides => {
-  const data = {
-    pub_key: Buffer.alloc(33, 3).toString('hex'),
-    type: 'PEER_ONLINE',
-  };
+const cancelled = {details: 'Cancelled on client'};
+const events = ['connected', 'disconnected', 'end', 'error', 'status'];
+const publicKey = Buffer.alloc(33, 3).toString('hex');
 
-  Object.keys(overrides).forEach(k => data[k] = overrides[k]);
+const makeLnd = ({stream}) => ({default: {subscribePeerEvents: () => stream}});
 
-  return {
-    default: {
-      subscribePeerEvents: ({}) => {
-        const emitter = new EventEmitter();
-
-        emitter.cancel = () => {};
-
-        if (overrides.data === undefined) {
-          process.nextTick(() => emitter.emit('data', data));
-        } else {
-          process.nextTick(() => emitter.emit('data', overrides.data));
-        }
-
-        return emitter;
-      },
-    },
-  };
+const makePeer = overrides => {
+  return {pub_key: publicKey, type: 'PEER_ONLINE', ...overrides};
 };
 
 const tests = [
   {
-    args: {
-      lnd: {
-        default: {
-          subscribePeerEvents: ({}) => {
-            const emitter = new EventEmitter();
-
-            emitter.cancel = () => {};
-
-            process.nextTick(() => emitter.emit('error', 'err'));
-
-            return emitter;
-          },
-        },
-      },
-    },
-    description: 'Errors are returned',
-    error: 'err',
+    args: {},
+    description: 'LND is required',
+    error: 'ExpectedAuthenticatedLndToSubscribeToPeers',
   },
   {
-    args: {
-      lnd: {
-        default: {
-          subscribePeerEvents: ({}) => {
-            const emitter = new EventEmitter();
-
-            emitter.cancel = () => {};
-
-            process.nextTick(() => emitter.emit('error', {
-              details: 'Cancelled on client',
-            }));
-
-            return emitter;
-          },
-        },
-      },
-    },
-    description: 'Errors are returned',
-    error: {details: 'Cancelled on client'},
+    description: 'Stream errors are emitted',
+    expected: {events: [{event: 'error', data: 'err'}]},
+    stream: [['error', 'err']],
   },
   {
-    args: {lnd: makeLnd({data: null})},
+    description: 'A cancelled stream stops passing peer events',
+    expected: {events: [{event: 'error', data: cancelled}]},
+    stream: [['error', cancelled], ['data', makePeer({})]],
+  },
+  {
+    description: 'Errors are not emitted when there is no error listener',
+    expected: {events: []},
+    listening: ['connected'],
+    stream: [['error', 'err']],
+  },
+  {
     description: 'A peer is expected',
-    error: new Error('ExpectedPeerInPeerEventData'),
+    expected: {
+      events: [{
+        event: 'error',
+        data: new Error('ExpectedPeerInPeerEventData'),
+      }],
+    },
+    stream: [['data', null]],
   },
   {
-    args: {lnd: makeLnd({pub_key: undefined})},
     description: 'A public key is expected',
-    error: new Error('ExpectedPeerPublicKeyInPeerEventData'),
+    expected: {
+      events: [{
+        event: 'error',
+        data: new Error('ExpectedPeerPublicKeyInPeerEventData'),
+      }],
+    },
+    stream: [['data', makePeer({pub_key: undefined})]],
   },
   {
-    args: {lnd: makeLnd({})},
-    description: 'Peer event emitted',
-    expected: {public_key: Buffer.alloc(33, 3).toString('hex')},
+    description: 'A connected peer is emitted',
+    expected: {events: [{event: 'connected', data: {public_key: publicKey}}]},
+    stream: [['data', makePeer({})]],
   },
   {
-    args: {lnd: makeLnd({type: 'PEER_OFFLINE'})},
-    description: 'Peer disconnect event emitted',
-    expected: {public_key: Buffer.alloc(33, 3).toString('hex')},
+    description: 'A disconnected peer is emitted',
+    expected: {
+      events: [{event: 'disconnected', data: {public_key: publicKey}}],
+    },
+    stream: [['data', makePeer({type: 'PEER_OFFLINE'})]],
   },
   {
-    args: {lnd: makeLnd({type: 'UNKNOWN_TYPE'})},
-    description: 'Unknown event emitted',
+    description: 'An unknown peer event type is ignored',
+    expected: {events: []},
+    stream: [['data', makePeer({type: 'UNKNOWN_TYPE'})]],
+  },
+  {
+    description: 'Stream status and end are passed through',
+    expected: {
+      events: [{event: 'status', data: {code: 0}}, {event: 'end', data: {}}],
+    },
+    stream: [['status', {code: 0}], ['end']],
+  },
+  {
+    description: 'Removing all listeners cancels the stream',
+    expected: {cancels: ['cancel'], events: []},
+    removing: ['connected', 'disconnected', 'error'],
+    stream: [],
   },
 ];
 
-tests.forEach(({args, description, error, expected}) => {
-  return test(description, (t, end) => {
-    try {
-      subscribeToPeers({});
-    } catch (err) {
-      deepStrictEqual(
-        err,
-        new Error('ExpectedAuthenticatedLndToSubscribeToPeers'), 'Needs lnd');
-    }
-
-    const sub = subscribeToPeers(args);
-
+tests.forEach(({args, description, error, expected, ...scenario}) => {
+  return test(description, async () => {
     if (!!error) {
-      sub.once('error', err => {
-        deepStrictEqual(err, error, 'Got expected error');
+      throws(() => subscribeToPeers(args), new Error(error), 'Got error');
 
-        subscribeToPeers(args);
-
-        process.nextTick(() => {
-          sub.removeAllListeners();
-
-          return end();
-        });
-      });
-    } else {
-      if (!expected) {
-        return end();
-      }
-
-      sub.once('connected', peer => {
-        strictEqual(peer.public_key, expected.public_key, 'Connected peer');
-
-        return end();
-      });
-
-      sub.once('disconnected', peer => {
-        strictEqual(peer.public_key, expected.public_key, 'Got disconnected');
-
-        return end();
-      });
+      return;
     }
+
+    const got = await subscriptionEvents({
+      ...scenario,
+      events,
+      subscribe: stream => subscribeToPeers({lnd: makeLnd({stream})}),
+    });
+
+    deepStrictEqual(got, {cancels: [], ...expected}, 'Got expected events');
 
     return;
   });

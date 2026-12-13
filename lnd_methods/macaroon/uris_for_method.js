@@ -34,11 +34,6 @@ module.exports = ({method}) => {
 
   const uris = flatten(requiredMethods.map(({method, methods, type}) => {
     const service = serviceTypes[type];
-
-    if (!service) {
-      throw new Error('ExpectedKnownMethodServiceToDeriveMacaroonUris');
-    }
-
     const rpc = packageTypes[service];
 
     return (methods || [method]).map(methodName => {

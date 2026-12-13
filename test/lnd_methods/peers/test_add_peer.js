@@ -108,6 +108,15 @@ const tests = [
     error: [503, 'UnexpectedErrorAddingPeer', {err: 'err'}],
   },
   {
+    args: makeArgs({
+      lnd: makeLnd({err: 'err'}),
+      retry_count: 2,
+      retry_delay: undefined,
+    }),
+    description: 'A failed attempt is retried after the default delay',
+    error: [503, 'UnexpectedErrorAddingPeer', {err: 'err'}],
+  },
+  {
     args: makeArgs({lnd: makeLnd({list_peers_err: 'err'})}),
     description: 'List peers error returns error',
     error: [503, 'UnexpectedGetPeersError', {err: 'err'}],

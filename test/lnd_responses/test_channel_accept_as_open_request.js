@@ -34,6 +34,7 @@ const tests = [
     expected: {
       capacity: 1,
       chain: '0201',
+      commit_fee_mtokens_per_vbyte: 4000,
       commit_fee_tokens_per_vbyte: 4,
       csv_delay: 1,
       id: Buffer.alloc(32).toString('hex'),

@@ -47,3 +47,14 @@ expectType<void>()(
     }
   )
 );
+
+const fee_mtokens_per_vbyte = 2500;
+
+const bothFeeRates = {lnd, send_to, fee_mtokens_per_vbyte, fee_tokens_per_vbyte};
+
+// @ts-expect-error
+sendToChainOutputScripts(bothFeeRates); // Only one fee rate
+
+expectType<SendToChainOutputScriptsResult>()(
+  await sendToChainOutputScripts({lnd, send_to, fee_mtokens_per_vbyte})
+);

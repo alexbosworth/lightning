@@ -72,6 +72,8 @@ const makePaymentData = overrides => {
   return data;
 };
 
+const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
 const makeLnd = args => {
   return {
     chain: {
@@ -110,9 +112,12 @@ const makeLnd = args => {
         const data = args.data || makePaymentData({});
         const emitter = new EventEmitter();
         const outgoingIds = JSON.stringify(params.outgoing_chan_ids);
+        const sentAmount = {amt: params.amt, amt_msat: params.amt_msat};
 
         if (!!args.outgoing && outgoingIds !== JSON.stringify(args.outgoing)) {
           process.nextTick(() => emitter.emit('error', 'UnexpectedOutIds'));
+        } else if (!!args.amount && !isSame(sentAmount, args.amount)) {
+          process.nextTick(() => emitter.emit('error', 'UnexpectedAmount'));
         } else if (!!args.is_end) {
           process.nextTick(() => emitter.emit('end'));
         } else if (!!args.err) {
@@ -270,6 +275,24 @@ const tests = [
       outgoing_channels: ['1x1x1', '2x2x2'],
     }),
     description: 'Multiple outgoing channels are sent as outgoing channel ids',
+    expected: {is_payable: false},
+  },
+  {
+    args: makeArgs({
+      lnd: makeLnd({amount: {amt: 1}}),
+      mtokens: undefined,
+      tokens: undefined,
+    }),
+    description: 'A default amount is probed when no amount is given',
+    expected: {is_payable: false},
+  },
+  {
+    args: makeArgs({
+      lnd: makeLnd({amount: {amt_msat: '5000'}}),
+      mtokens: '5000',
+      tokens: undefined,
+    }),
+    description: 'A given amount is probed',
     expected: {is_payable: false},
   },
 ];

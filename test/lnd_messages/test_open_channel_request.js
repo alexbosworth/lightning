@@ -76,6 +76,31 @@ const tests = [
       partner_csv_delay: undefined,
     }),
   },
+  {
+    args: makeArgs({base_fee: '1000', fee_rate: '1', use_base_fee: true}),
+    description: 'A base fee is returned when the base fee is set',
+    expected: makeExpected({base_fee_mtokens: '1000'}),
+  },
+  {
+    args: makeArgs({base_fee: '0', fee_rate: '1', use_fee_rate: true}),
+    description: 'A fee rate is returned when the fee rate is set',
+    expected: makeExpected({fee_rate: 1}),
+  },
+  {
+    args: makeArgs({
+      base_fee: '0',
+      fee_rate: '0',
+      use_base_fee: true,
+      use_fee_rate: true,
+    }),
+    description: 'Zero fees are returned when both fees are set',
+    expected: makeExpected({base_fee_mtokens: '0', fee_rate: 0}),
+  },
+  {
+    args: makeArgs({fund_max: true}),
+    description: 'A max funding open has no local funding amount',
+    expected: makeExpected({is_max_funding: true, local_tokens: undefined}),
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {

@@ -24,6 +24,8 @@ export type SubscribeToOpenRequestsChannelRequestEvent = {
   capacity: number;
   /** Chain Id Hex */
   chain: string;
+  /** Commitment Fee Millitokens Per Virtual Byte */
+  commit_fee_mtokens_per_vbyte: number;
   /** Commitment Transaction Fee */
   commit_fee_tokens_per_vbyte: number;
   /** CSV Delay Blocks */

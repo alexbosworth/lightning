@@ -6,6 +6,7 @@ const {extendPsbt} = require('psbt');
 const {returnResult} = require('asyncjs-util');
 const {unsignedTxFromPsbt} = require('@alexbosworth/blockchain');
 
+const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const asOutpoint = n => `${n.transaction_id}:${n.transaction_vout}`;
@@ -17,7 +18,6 @@ const defaultChangeType = 'CHANGE_ADDRESS_TYPE_P2TR';
 const defaultConfirmationTarget = 6;
 const errorUnsupported = 'transaction template missing, need to specify either PSBT or raw TX template';
 const expirationAsDate = epoch => new Date(Number(epoch) * 1e3).toISOString();
-const {floor} = Math;
 const hasInputInfo = n => !!n.bip32_derivations || !!n.witness_utxo;
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
 const indexNotFound = -1;
@@ -31,13 +31,11 @@ const isLockId = n => n === undefined || /^[0-9A-F]{64}$/i.test(n);
 const isMaxFeeRatio = n => n === undefined || (Number.isFinite(n) && n > 0);
 const isTaproot = script => /^5120[0-9a-f]{64}$/i.test(script);
 const method = 'fundPsbt';
-const mtokensPerVbyteInTokenPerKw = 4;
 const sighashAll = 1;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
 const txIdFromBuffer = buffer => Buffer.from(buffer).reverse().toString('hex');
 const type = 'wallet';
 const unconfirmedConfirmationsCount = 0;
-const vbytesPerKw = 250;
 
 /** Create an unsigned funded PSBT given inputs or outputs
 
@@ -184,28 +182,17 @@ module.exports = (args, cbk) => {
 
       // Determine the fee setting for the funded PSBT
       fee: ['validate', ({}, cbk) => {
-        // Exit early with a per kw fee rate when the rate is in millitokens
-        if (!!args.fee_mtokens_per_vbyte) {
-          const mtokens = args.fee_mtokens_per_vbyte;
+        const feeMtokens = args.fee_mtokens_per_vbyte;
+        const feeTokens = args.fee_tokens_per_vbyte;
 
-          // One token per kw is 4 mtokens per vbyte, round up to whole tokens
-          const perKw = ceil(mtokens / mtokensPerVbyteInTokenPerKw);
+        // Exit early with a per kw fee rate when the rate is precise
+        if (!!feeMtokens || isFractional(feeTokens)) {
+          const {tokens_per_kw} = feeRateAsTokensPerKw({
+            mtokens_per_vbyte: feeMtokens,
+            tokens_per_vbyte: feeTokens,
+          });
 
-          return cbk(null, {fee_tokens_per_kw: perKw});
-        }
-
-        // Exit early with a per kw fee rate when the rate is fractional
-        if (isFractional(args.fee_tokens_per_vbyte)) {
-          const rate = args.fee_tokens_per_vbyte;
-
-          const perKw = rate * vbytesPerKw;
-
-          // Float noise can lift a rate that is whole per kw above its value
-          const isWholePerKw = floor(perKw) / vbytesPerKw === rate;
-
-          const tokensPerKw = isWholePerKw ? floor(perKw) : ceil(perKw);
-
-          return cbk(null, {fee_tokens_per_kw: tokensPerKw});
+          return cbk(null, {fee_tokens_per_kw: tokens_per_kw});
         }
 
         // Exit early when the fee is directly specified

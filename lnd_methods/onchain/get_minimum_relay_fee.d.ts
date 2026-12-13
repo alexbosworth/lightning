@@ -6,6 +6,8 @@ import type {
 export type GetMinimumRelayFeeArgs = AuthenticatedLightningArgs;
 
 export interface GetMinimumRelayFeeResult {
+  /** Minimum Relayable Millitokens Per Virtual Byte Number */
+  mtokens_per_vbyte: number;
   /** Minimum Relayable Tokens Per Virtual Byte Number */
   tokens_per_vbyte: number;
 }

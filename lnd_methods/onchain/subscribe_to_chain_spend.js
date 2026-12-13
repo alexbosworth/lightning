@@ -78,7 +78,7 @@ module.exports = args => {
       hash: hexAsBuffer(args.transaction_id || dummyTxId).reverse(),
       index: args.transaction_vout || Number(),
     },
-    height_hint: args.min_height || Number(),
+    height_hint: args.min_height,
     script: hexAsBuffer(script || args.output_script),
   });
 

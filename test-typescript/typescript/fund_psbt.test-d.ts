@@ -35,3 +35,15 @@ expectType<void>()(
     expectType<FundPsbtResult>()(result);
   })
 );
+
+const fee_mtokens_per_vbyte = 2500;
+const fee_tokens_per_vbyte = 2.5;
+
+const bothFeeRates = {lnd, outputs, fee_mtokens_per_vbyte, fee_tokens_per_vbyte};
+
+// @ts-expect-error
+fundPsbt(bothFeeRates); // Only one fee rate
+
+expectType<FundPsbtResult>()(
+  await fundPsbt({lnd, outputs, fee_mtokens_per_vbyte})
+);

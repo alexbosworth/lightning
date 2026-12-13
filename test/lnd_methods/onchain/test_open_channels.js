@@ -56,6 +56,26 @@ const makeLnd = ({data, error}) => {
   };
 };
 
+// The open request fails with the commitment settings it was sent
+const makeEchoLnd = ({}) => {
+  return {
+    default: {
+      fundingStateStep: ({}, cbk) => cbk(),
+      openChannel: req => {
+        const eventEmitter = new EventEmitter();
+
+        process.nextTick(() => eventEmitter.emit('error', {
+          commitment_type: req.commitment_type,
+          scid_alias: req.scid_alias,
+          zero_conf: req.zero_conf,
+        }));
+
+        return eventEmitter;
+      },
+    },
+  };
+};
+
 const tests = [
   {
     args: {},
@@ -185,6 +205,67 @@ const tests = [
     },
     description: 'Multiple channels are pending',
     expected: {pending: {address: 'funding_address', tokens: 1}},
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        is_private: true,
+        is_trusted_funding: true,
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeEchoLnd({}),
+    },
+    description: 'A trusted funding channel is an anchors zero conf channel',
+    error: [
+      503,
+      'UnexpectedErrorOpeningChannels',
+      {err: {commitment_type: 'ANCHORS', scid_alias: true, zero_conf: true}},
+    ],
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        is_simplified_taproot: true,
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeEchoLnd({}),
+    },
+    description: 'A simplified taproot channel is opened',
+    error: [
+      503,
+      'UnexpectedErrorOpeningChannels',
+      {
+        err: {
+          commitment_type: 'SIMPLE_TAPROOT',
+          scid_alias: undefined,
+          zero_conf: undefined,
+        },
+      },
+    ],
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        is_standard_taproot: true,
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeEchoLnd({}),
+    },
+    description: 'A standard taproot channel is opened',
+    error: [
+      503,
+      'UnexpectedErrorOpeningChannels',
+      {
+        err: {
+          commitment_type: 'TAPROOT',
+          scid_alias: undefined,
+          zero_conf: undefined,
+        },
+      },
+    ],
   },
 ];
 

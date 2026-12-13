@@ -34,6 +34,39 @@ const tests = [
     error: [400, 'ExpectedSendToOutputScriptsAndTokens'],
   },
   {
+    args: makeArgs({fee_mtokens_per_vbyte: 1, fee_tokens_per_vbyte: 1}),
+    description: 'Only one of fee mtokens and fee tokens can be set',
+    error: [400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 0}),
+    description: 'Fee mtokens are expected to be a positive integer',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToSendToChain'],
+  },
+  {
+    args: makeArgs({
+      fee_mtokens_per_vbyte: 5001,
+      lnd: {wallet: {sendOutputs: (req, cbk) => cbk(req.sat_per_kw)}},
+    }),
+    description: 'A fee mtokens rate is sent rounded up to tokens per kw',
+    error: [500, 'UnexpectedSendToChainOutputScriptsErr', {err: 1251}],
+  },
+  {
+    args: makeArgs({
+      fee_tokens_per_vbyte: 5.001,
+      lnd: {wallet: {sendOutputs: (req, cbk) => cbk(req.sat_per_kw)}},
+    }),
+    description: 'A fractional fee rate is sent rounded up to tokens per kw',
+    error: [500, 'UnexpectedSendToChainOutputScriptsErr', {err: 1251}],
+  },
+  {
+    args: makeArgs({
+      lnd: {wallet: {sendOutputs: (req, cbk) => cbk(req.sat_per_kw)}},
+    }),
+    description: 'The minimum fee rate is sent when there is no fee rate',
+    error: [500, 'UnexpectedSendToChainOutputScriptsErr', {err: 250}],
+  },
+  {
     args: makeArgs({lnd: {wallet: {sendOutputs: ({}, cbk) => cbk('err')}}}),
     description: 'An LND error is passed back',
     error: [500, 'UnexpectedSendToChainOutputScriptsErr', {err: 'err'}],

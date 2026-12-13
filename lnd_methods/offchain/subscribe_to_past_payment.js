@@ -1,4 +1,3 @@
-const {createHash} = require('crypto');
 const EventEmitter = require('events');
 
 const asyncAuto = require('async/auto');
@@ -21,7 +20,6 @@ const method = 'trackPaymentV2';
 const mtokensPerToken = BigInt(1e3);
 const {nextTick} = process;
 const paymentNotInitiatedErr = `payment isn't initiated`;
-const sha256 = preimage => createHash('sha256').update(preimage).digest();
 const type = 'router';
 const unknownServiceErr = 'unknown service verrpc.Versioner';
 

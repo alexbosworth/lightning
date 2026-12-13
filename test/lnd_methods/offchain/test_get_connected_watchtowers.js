@@ -51,9 +51,17 @@ const makeLnd = args => {
 
         return cbk(null, {towers: [makeTower({})]});
       },
-      policy: ({}, cbk) => {
+      policy: ({policy_type}, cbk) => {
         if (!!args.policyErr) {
           return cbk(args.policyErr);
+        }
+
+        // Policies can be set per type to show which type was requested
+        if (!!args.policyTypes) {
+          return cbk(null, {
+            max_updates: args.policyTypes[policy_type],
+            sweep_sat_per_vbyte: 1,
+          });
         }
 
         if (args.policyRes !== undefined) {
@@ -267,6 +275,30 @@ const tests = [
       failed_backups_count: 1,
       finished_sessions_count: 1,
       max_session_update_count: 1,
+      pending_backups_count: 1,
+      sessions_count: 1,
+      sweep_tokens_per_vbyte: 1,
+      towers: [{
+        is_active: true,
+        public_key: '030303030303030303030303030303030303030303030303030303030303030303',
+        sessions: [{
+          backups_count: 1,
+          max_backups_count: 1,
+          pending_backups_count: 1,
+          sweep_tokens_per_vbyte: 1,
+        }],
+        sockets: ['address'],
+      }],
+    },
+  },
+  {
+    args: {is_taproot: true, lnd: makeLnd({policyTypes: {TAPROOT: 2}})},
+    description: 'Taproot watchtowers are returned',
+    expected: {
+      backups_count: 1,
+      failed_backups_count: 1,
+      finished_sessions_count: 1,
+      max_session_update_count: 2,
       pending_backups_count: 1,
       sessions_count: 1,
       sweep_tokens_per_vbyte: 1,

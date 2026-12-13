@@ -5,6 +5,7 @@ const compressedPublicKeyLength = 33;
 const hashAsId = hash => Buffer.from(hash).reverse().toString('hex');
 const {isBuffer} = Buffer;
 const millitokensAsTokens = mtokens => Number(BigInt(mtokens) / BigInt(1e3));
+const mtokensPerVbyteInTokenPerKw = 4;
 const privateChannel = 1;
 const weightPerKWeight = 1e3;
 const weightPerVByte = 4;
@@ -36,6 +37,7 @@ const weightPerVByte = 4;
   {
     capacity: <Capacity Tokens Number>
     chain: <Chain Id Hex String>
+    commit_fee_mtokens_per_vbyte: <Commitment Fee Millitokens Per VByte Number>
     commit_fee_tokens_per_vbyte: <Commitment Transaction Fee Number>
     csv_delay: <CSV Delay Blocks Number>
     id: <Request Id Hex String>
@@ -116,11 +118,14 @@ module.exports = data => {
     throw new Error('ExpectedChannelPushAmountInRequestData');
   }
 
-  const feeTok = Number(data.fee_per_kw) * weightPerVByte / weightPerKWeight;
+  const feePerKw = Number(data.fee_per_kw);
+
+  const feeTok = feePerKw * weightPerVByte / weightPerKWeight;
 
   return {
     capacity: Number(data.funding_amt),
     chain: hashAsId(data.chain_hash),
+    commit_fee_mtokens_per_vbyte: feePerKw * mtokensPerVbyteInTokenPerKw,
     commit_fee_tokens_per_vbyte: feeTok,
     csv_delay: data.csv_delay,
     id: bufferAsHex(data.pending_chan_id),

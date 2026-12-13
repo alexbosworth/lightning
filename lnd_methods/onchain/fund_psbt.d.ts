@@ -5,12 +5,21 @@ import {
 } from '../../typescript';
 import type {MergeExclusive} from '../../typescript/merge_exclusive';
 
-export type FundPsbtArgs = AuthenticatedLightningArgs<
+type FundPsbtFeeRate = MergeExclusive<
   {
+    /** Chain Fee Millitokens Per Virtual Byte Number */
+    fee_mtokens_per_vbyte?: number;
+  },
+  {
+    /** Chain Fee Tokens Per Virtual Byte Number */
+    fee_tokens_per_vbyte?: number;
+  }
+>;
+
+export type FundPsbtArgs = AuthenticatedLightningArgs<
+  FundPsbtFeeRate & {
     /** Change Address Address Format String */
     change_format?: 'p2tr';
-    /** Chain Fee Tokens Per Virtual Byte */
-    fee_tokens_per_vbyte?: number;
     inputs?: {
       /** Unspent Transaction Id Hex */
       transaction_id: string;
@@ -82,6 +91,12 @@ export type FundPsbtResult = {
  * Specifying 0 for `min_confirmations` is not supported in LND 0.13.0 and below
  *
  * `utxo_selection` is not supported in LND 0.17.5 and below
+ *
+ * `fee_mtokens_per_vbyte` is an alternative to `fee_tokens_per_vbyte`, only
+ * one of them can be set
+ *
+ * A fractional `fee_tokens_per_vbyte` or a `fee_mtokens_per_vbyte` is rounded
+ * up to whole tokens per 1000 weight units
  */
 export const fundPsbt: AuthenticatedLightningMethod<
   FundPsbtArgs,

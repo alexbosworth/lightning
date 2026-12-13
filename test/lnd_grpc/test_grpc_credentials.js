@@ -10,6 +10,11 @@ const tests = [
     description: 'gRPC credentials are returned',
     expected: {},
   },
+  {
+    args: {},
+    description: 'gRPC credentials are returned without a macaroon',
+    expected: {},
+  },
 ];
 
 tests.forEach(({args, error, description}) => {

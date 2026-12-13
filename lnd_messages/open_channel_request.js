@@ -49,7 +49,7 @@ module.exports = args => {
   const utxoConfs = minConfs(args.spend_unconfirmed, args.min_confirmations);
 
   return {
-    base_fee_mtokens: !!args.use_fee_rate ? args.base_fee : undefined,
+    base_fee_mtokens: !!args.use_base_fee ? args.base_fee : undefined,
     chain_fee_tokens_per_vbyte: chainFeeRate || undefined,
     cooperative_close_address: args.close_address || undefined,
     description: args.memo || undefined,

@@ -72,6 +72,23 @@ const makePaymentData = overrides => {
   return data;
 };
 
+// A payment that succeeded with a single HTLC
+const makeSucceeded = () => {
+  const [htlc] = makePaymentData({}).htlcs;
+
+  return makePaymentData({
+    failure_reason: 'FAILURE_REASON_NONE',
+    htlcs: [{
+      ...htlc,
+      failure: undefined,
+      preimage: Buffer.alloc(32, 1),
+      status: 'SUCCEEDED',
+    }],
+    payment_preimage: Buffer.alloc(32, 1).toString('hex'),
+    status: 'SUCCEEDED',
+  });
+};
+
 const makeLnd = args => {
   return {
     default: {
@@ -211,6 +228,52 @@ const tests = [
     args: makeArgs({}),
     description: 'A payment attempt times out',
     error: [503, 'PaymentAttemptsTimedOut'],
+  },
+  {
+    args: makeArgs({lnd: makeLnd({data: makeSucceeded()})}),
+    description: 'A paid payment request returns the payment',
+    expected: {
+      payment: {
+        confirmed_at: '1970-01-01T00:00:00.001Z',
+        fee: 1,
+        fee_mtokens: '1000',
+        hops: [{
+          channel: '0x0x1',
+          fee: 1,
+          fee_mtokens: '1000',
+          forward: 1,
+          forward_mtokens: '1000',
+          public_key: Buffer.alloc(33).toString('hex'),
+          timeout: 1,
+        }],
+        id: Buffer.alloc(32).toString('hex'),
+        index: '1',
+        mtokens: '2000',
+        paths: [{
+          fee: 1,
+          fee_mtokens: '1000',
+          hops: [{
+            channel: '0x0x1',
+            fee: 1,
+            fee_mtokens: '1000',
+            forward: 1,
+            forward_mtokens: '1000',
+            public_key: Buffer.alloc(33).toString('hex'),
+            timeout: 1,
+          }],
+          mtokens: '1000',
+          payment: Buffer.alloc(32).toString('hex'),
+          timeout: 1,
+          tokens: 1,
+          total_mtokens: '1000',
+        }],
+        secret: Buffer.alloc(32, 1).toString('hex'),
+        safe_fee: 1,
+        safe_tokens: 2,
+        timeout: 1,
+        tokens: 2,
+      },
+    },
   },
 ];
 

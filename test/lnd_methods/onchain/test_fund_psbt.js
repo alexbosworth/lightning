@@ -113,6 +113,40 @@ const tests = [
     error: [400, 'ExpectedOnlyOutputsOrPsbtToFundPsbt'],
   },
   {
+    args: makeArgs({fee_mtokens_per_vbyte: 1, fee_tokens_per_vbyte: 1}),
+    description: 'Only one of fee mtokens and fee tokens can be set',
+    error: [400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth'],
+  },
+  {
+    args: makeArgs({fee_mtokens_per_vbyte: 1.5}),
+    description: 'Fee mtokens are expected to be a positive integer',
+    error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({
+      fee_mtokens_per_vbyte: 5001,
+      lnd: {wallet: {fundPsbt: (req, cbk) => cbk(req.sat_per_kw)}},
+    }),
+    description: 'A fee mtokens rate is sent rounded up to tokens per kw',
+    error: [503, 'UnexpectedErrorFundingTransaction', {err: 1251}],
+  },
+  {
+    args: makeArgs({
+      fee_tokens_per_vbyte: 5.001,
+      lnd: {wallet: {fundPsbt: (req, cbk) => cbk(req.sat_per_kw)}},
+    }),
+    description: 'A fractional fee rate is sent rounded up to tokens per kw',
+    error: [503, 'UnexpectedErrorFundingTransaction', {err: 1251}],
+  },
+  {
+    args: makeArgs({
+      fee_tokens_per_vbyte: 5,
+      lnd: {wallet: {fundPsbt: (req, cbk) => cbk(req.sat_per_vbyte)}},
+    }),
+    description: 'A whole fee rate is sent as tokens per vbyte',
+    error: [503, 'UnexpectedErrorFundingTransaction', {err: 5}],
+  },
+  {
     args: makeArgs({lnd: {wallet: {fundPsbt: ({}, cbk) => cbk('err')}}}),
     description: 'Errors funding are passed back',
     error: [503, 'UnexpectedErrorFundingTransaction', {err: 'err'}],

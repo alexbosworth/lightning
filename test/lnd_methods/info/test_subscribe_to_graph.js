@@ -253,6 +253,19 @@ const tests = [
     removing: ['error', 'channel_closed', 'channel_updated', 'node_updated'],
     stream: [],
   },
+  {
+    args: {lnd: makeLnd({})},
+    description: 'Stream status and end are passed through',
+    expected: {
+      events: [
+        {event: 'status', data: {code: 0}},
+        {event: 'end', data: 'end'},
+      ],
+    },
+    handling: {end: () => 'end'},
+    listening: ['end', 'status'],
+    stream: [['status', {code: 0}], ['end']],
+  },
 ];
 
 tests.forEach(({args, description, error, expected, ...scenario}) => {

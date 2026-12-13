@@ -7,7 +7,6 @@ const {p2wshOutputScript} = require('@alexbosworth/blockchain');
 
 const bufferAsHex = buffer => buffer.toString('hex');
 const p2wpkhAddressLength = 20;
-const p2wshAddressLength = 32;
 
 /** Derive output script from on-chain address
 
@@ -56,19 +55,13 @@ module.exports = args => {
       throw new Error('ExpectedV0VersionForScriptFromChainAddress');
     }
 
-    switch (program.length) {
-    case p2wpkhAddressLength:
+    // A v0 program is either a public key hash or a script hash
+    if (program.length === p2wpkhAddressLength) {
       return {script: bufferAsHex(p2wpkhOutputScript({hash: program}).script)};
-
-    case p2wshAddressLength:
-      return {script: bufferAsHex(p2wshOutputScript({hash: program}).script)};
-
-    default:
-      break;
     }
-  } catch (err) {
-    // Ignore errors
-  }
 
-  return {};
+    return {script: bufferAsHex(p2wshOutputScript({hash: program}).script)};
+  } catch (err) {
+    return {};
+  }
 };

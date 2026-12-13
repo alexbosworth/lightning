@@ -17,7 +17,7 @@
     "type": "signer"
   },
   "broadcastChainTransaction": {
-    "method": "PublishTransaction",
+    "methods": ["PublishTransaction", "SubmitPackage"],
     "type": "wallet"
   },
   "cancelHodlInvoice": {
@@ -29,7 +29,7 @@
     "type": "default"
   },
   "closeChannel": {
-    "depends_on": ["addPeer", "getChannel"],
+    "depends_on": ["addPeer", "getChannel", "getPendingChannels"],
     "method": "CloseChannel",
     "type": "default"
   },

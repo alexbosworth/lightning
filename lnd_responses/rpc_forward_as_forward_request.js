@@ -2,7 +2,7 @@ const {chanFormat} = require('bolt07');
 
 const {safeTokens} = require('./../bolt00');
 
-const asTypeNumber = n => BigInt(`0x${n.toString('hex') || '00'}`).toString();
+const asTypeNumber = n => BigInt(`0x${n.toString('hex')}`).toString();
 const bufferAsHex = buffer => buffer.toString('hex');
 const {isBuffer} = Buffer;
 const {keys} = Object;

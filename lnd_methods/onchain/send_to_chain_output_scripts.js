@@ -3,6 +3,7 @@ const asyncify = require('async/asyncify');
 const {idForTransaction} = require('@alexbosworth/blockchain');
 const {returnResult} = require('asyncjs-util');
 
+const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const bufferAsHex = buffer => buffer.toString('hex');
@@ -10,13 +11,13 @@ const hexAsBuffer = hex => Buffer.from(hex, 'hex');
 const initialConfirmationCount = 0;
 const {isArray} = Array;
 const {isBuffer} = Buffer;
+const isFeeMtokens = n => isSafeInteger(n) && n > 0;
+const {isSafeInteger} = Number;
 const method = 'sendOutputs';
 const minFeeRate = 1;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
 const type = 'wallet';
 const unconfirmedConfCount = 0;
-const weightPerKWeight = 1e3;
-const weightPerVByte = 4;
 
 /** Send on-chain funds to multiple output scripts
 
@@ -28,8 +29,15 @@ const weightPerVByte = 4;
 
   `utxo_selection` is not supported in LND 0.17.5 and below
 
+  `fee_mtokens_per_vbyte` is an alternative to `fee_tokens_per_vbyte`, only
+  one of them can be set
+
+  A fractional `fee_tokens_per_vbyte` or a `fee_mtokens_per_vbyte` is rounded
+  up to whole tokens per 1000 weight units
+
   {
     [description]: <Transaction Label String>
+    [fee_mtokens_per_vbyte]: <Chain Fee Millitokens Per Virtual Byte Number>
     [fee_tokens_per_vbyte]: <Chain Fee Tokens Per Virtual Byte Number>
     lnd: <Authenticated LND API Object>
     send_to: [{
@@ -55,6 +63,17 @@ module.exports = (args, cbk) => {
     return asyncAuto({
       // Check arguments
       validate: cbk => {
+        const feeMtokens = args.fee_mtokens_per_vbyte;
+        const feeTokens = args.fee_tokens_per_vbyte;
+
+        if (feeMtokens !== undefined && feeTokens !== undefined) {
+          return cbk([400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth']);
+        }
+
+        if (feeMtokens !== undefined && !isFeeMtokens(feeMtokens)) {
+          return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToSendToChain']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedLndToSendToChainOutputScripts']);
         }
@@ -67,9 +86,11 @@ module.exports = (args, cbk) => {
       },
 
       send: ['validate', ({}, cbk) => {
-        const feePerVByte = args.fee_tokens_per_vbyte || minFeeRate;
-
-        const feePerKw = feePerVByte * weightPerKWeight / weightPerVByte;
+        // The fee rate is sent as whole tokens per kw, rounded up
+        const {tokens_per_kw} = feeRateAsTokensPerKw({
+          mtokens_per_vbyte: args.fee_mtokens_per_vbyte,
+          tokens_per_vbyte: args.fee_tokens_per_vbyte || minFeeRate,
+        });
 
         return args.lnd[type][method]({
           coin_selection_strategy: strategy(args.utxo_selection),
@@ -79,7 +100,7 @@ module.exports = (args, cbk) => {
             pk_script: hexAsBuffer(output.script),
             value: output.tokens.toString(),
           })),
-          sat_per_kw: feePerKw,
+          sat_per_kw: tokens_per_kw,
           spend_unconfirmed: args.utxo_confirmations === unconfirmedConfCount,
         },
         (err, res) => {
