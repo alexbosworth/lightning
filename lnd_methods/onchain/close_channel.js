@@ -44,6 +44,9 @@ const type = 'default';
 
   A fee bump tx that the mempool rejects is still returned as pending
 
+  On LND 0.21.8 and below, wait for a cooperative close to return before
+  fee bumping it, a bump sent sooner may not return
+
   {
     [address]: <Request Sending Local Channel Funds To Address String>
     [id]: <Standard Format Channel Id String>

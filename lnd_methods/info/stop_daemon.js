@@ -5,6 +5,7 @@ const {returnResult} = require('asyncjs-util');
 const getWalletInfo = require('./get_wallet_info');
 const {isLnd} = require('./../../lnd_requests');
 
+const connectionDroppedErr = 'Connection dropped';
 const connectionFailureMessage = 'FailedToConnectToDaemon';
 const interval = retryCount => 10 * Math.pow(2, retryCount);
 const {isArray} = Array;
@@ -37,6 +38,11 @@ module.exports = ({lnd}, cbk) => {
       // Stop the daemon
       stopDaemon: ['validate', ({}, cbk) => {
         return lnd[type][method]({}, err => {
+          // LND may or may not have stopped when it drops the connection
+          if (!!err && err.details === connectionDroppedErr) {
+            return cbk([503, 'UnconfirmedDaemonStop']);
+          }
+
           if (!!err) {
             return cbk([503, 'UnexpectedErrorStoppingLightningDaemon', {err}]);
           }

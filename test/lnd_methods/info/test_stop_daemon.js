@@ -49,6 +49,17 @@ const tests = [
     error: [400, 'ExpectedLndToStopDaemon'],
   },
   {
+    args: {
+      lnd: {
+        default: {
+          stopDaemon: ({}, cbk) => cbk({details: 'Connection dropped'}),
+        },
+      },
+    },
+    description: 'A stop that LND does not answer is unconfirmed',
+    error: [503, 'UnconfirmedDaemonStop'],
+  },
+  {
     args: {lnd: {default: {stopDaemon: ({}, cbk) => cbk('err')}}},
     description: 'Unexpected stop daemon errors are passed back',
     error: [503, 'UnexpectedErrorStoppingLightningDaemon', {err: 'err'}],

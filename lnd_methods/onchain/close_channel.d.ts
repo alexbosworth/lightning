@@ -94,6 +94,9 @@ export type CloseChannelResult = {
  * A fee bump that cannot be paid for may not return until a close tx confirms
  *
  * A fee bump tx that the mempool rejects is still returned as pending
+ *
+ * On LND 0.21.8 and below, wait for a cooperative close to return before
+ * fee bumping it, a bump sent sooner may not return
  */
 export const closeChannel: AuthenticatedLightningMethod<
   CloseChannelArgs,

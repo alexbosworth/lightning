@@ -65,5 +65,5 @@
     "unit-tests": "node --test && npm run test:types"
   },
   "types": "index.d.ts",
-  "version": "15.0.0"
+  "version": "15.0.1"
 }
