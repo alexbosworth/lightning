@@ -105,7 +105,8 @@ const type = 'router';
     }]
     mtokens: <Millitokens to Forward To Next Peer String>
     [onion]: <Hex Serialized Next-Hop Onion Packet To Forward String>
-    out_channel: <Requested Outbound Channel Standard Format Id String>
+    [out_channel]: <Requested Outbound Channel Standard Format Id String>
+    [out_public_key]: <Requested Next Hop Node Public Key Hex String>
     reject: <Reject Forward Function> ({
       [failure_authentication]: [<Hop Onion Shared Secret Hex String>]
       [failure_height]: <Unknown Payment Hash Failure Block Height Number>
@@ -292,6 +293,7 @@ module.exports = ({lnd}) => {
         mtokens: request.mtokens,
         onion: request.onion,
         out_channel: request.out_channel,
+        out_public_key: request.out_public_key,
         reject: async args => {
           // A chosen failure has at least one of the failure arguments
           const isChosenFailure = !!args && [

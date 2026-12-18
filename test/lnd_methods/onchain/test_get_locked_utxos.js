@@ -89,6 +89,20 @@ const tests = [
       transaction_vout: 0,
     }],
   },
+  {
+    args: {
+      lnd: makeLnd({expiration: '18446744011573954816', no_expiry: true}),
+    },
+    description: 'A lease with no expiry has no lock expiration date',
+    expected: [{
+      lock_expires_at: undefined,
+      lock_id: '0000000000000000000000000000000000000000000000000000000000000000',
+      output_script: '00',
+      tokens: 1,
+      transaction_id: Buffer.alloc(32).toString('hex'),
+      transaction_vout: 0,
+    }],
+  },
 ];
 
 tests.forEach(({args, description, error, expected}) => {

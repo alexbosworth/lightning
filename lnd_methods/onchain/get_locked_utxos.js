@@ -6,6 +6,7 @@ const {isLnd} = require('./../../lnd_requests');
 
 const asMs = sec => Number(sec) * 1e3;
 const bufferAsHex = buffer => buffer.toString('hex');
+const expiresAt = lock => new Date(asMs(lock.expiration)).toISOString();
 const {isArray} = Array;
 const {isBuffer} = Buffer;
 const method = 'listLeases';
@@ -29,7 +30,7 @@ const unsuppportedErr = /unknown/;
   @returns via cbk or Promise
   {
     utxos: [{
-      lock_expires_at: <Lock Expires At ISO 8601 Date String>
+      [lock_expires_at]: <Lock Expires At ISO 8601 Date String>
       lock_id: <Locking Id Hex String>
       [output_script]: <Outpoint Output Script Hex String>
       [tokens]: <Token Value of Outpoint Number>
@@ -82,7 +83,8 @@ module.exports = ({lnd}, cbk) => {
       utxos: ['getLockedUtxos', asyncify(({getLockedUtxos}) => {
         try {
           const utxos = getLockedUtxos.map(lock => ({
-            lock_expires_at: new Date(asMs(lock.expiration)).toISOString(),
+            // A lease with no expiry has no lock expiration date
+            lock_expires_at: !!lock.no_expiry ? undefined : expiresAt(lock),
             lock_id: bufferAsHex(lock.id),
             output_script: bufferAsHex(lock.pk_script) || undefined,
             tokens: Number(lock.value) || undefined,

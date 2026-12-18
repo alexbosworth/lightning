@@ -86,7 +86,7 @@ export type SubscribeToInvoiceInvoiceUpdatedEvent = {
     is_confirming: boolean;
     /** Payment is Held */
     is_held: boolean;
-    /** True when the HTLC state indicates preimage release. */
+    /** Secret Preimage is Revealed */
     is_secret_revealed: boolean;
     messages: {
       /** Message Type number */
@@ -138,5 +138,8 @@ export type SubscribeToInvoiceInvoiceUpdatedEvent = {
  *
  * `is_confirming` and `is_secret_revealed` are not supported on LND 0.21.8 and
  * below
+ *
+ * LND 0.22.0 sends no `is_confirming` update after the first update unless
+ * `invoices.usestatuspendingsettle` is set
  */
 export const subscribeToInvoice: AuthenticatedLightningSubscription<SubscribeToInvoiceArgs>;

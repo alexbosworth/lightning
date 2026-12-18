@@ -16,7 +16,7 @@ const method = 'leaseOutput';
 const minExpireSecs = 1;
 const type = 'wallet';
 const unsuppportedErr = /unknown/;
-const utxoNotFoundMessage = 'unknown output';
+const utxoNotFoundErr = /unknown output/;
 
 /** Lock UTXO
 
@@ -36,7 +36,7 @@ const utxoNotFoundMessage = 'unknown output';
 
   @returns via cbk or Promise
   {
-    expires_at: <Lock Expires At ISO 8601 Date String>
+    [expires_at]: <Lock Expires At ISO 8601 Date String>
     id: <Locking Id Hex String>
   }
 */
@@ -77,7 +77,8 @@ module.exports = (args, cbk) => {
           },
         },
         (err, res) => {
-          if (!!err && err.details === utxoNotFoundMessage) {
+          // LND 0.22.0 and above add context around the not found message
+          if (!!err && utxoNotFoundErr.test(err.details)) {
             return cbk([404, 'OutpointToLockNotFoundInUtxoSet']);
           }
 
@@ -93,12 +94,15 @@ module.exports = (args, cbk) => {
             return cbk([503, 'ExpectedResponseToLockUtxoRequest']);
           }
 
-          if (!res.expiration) {
+          if (!res.no_expiry && !res.expiration) {
             return cbk([503, 'ExpectedExpirationDateForLockedUtxo']);
           }
 
+          // A renewal keeps an existing lease with no expiry date
+          const expiresAt = !!res.no_expiry ? undefined : res.expiration;
+
           return cbk(null, {
-            expires_at: expirationAsDate(res.expiration),
+            expires_at: !expiresAt ? undefined : expirationAsDate(expiresAt),
             id: bufferToHex(id),
           });
         });

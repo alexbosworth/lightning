@@ -51,6 +51,7 @@ const request = {
   mtokens: '1999000',
   onion: '00',
   out_channel: '0x0x2',
+  out_public_key: undefined,
   timeout: 100,
   tokens: 1999,
 };

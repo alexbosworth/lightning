@@ -342,6 +342,15 @@ const tests = [
     expected: makeExpected({}),
   },
   {
+    args: makeInput({
+      bolt12_detail: {offer_hash: Buffer.alloc(32)},
+      is_keysend: false,
+      payment_request: '',
+    }),
+    description: 'A BOLT 12 invoice has no payment request',
+    expected: makeExpected({is_push: undefined, request: undefined}),
+  },
+  {
     args: makeInput({is_keysend: false}),
     description: 'Non keysend is not push',
     expected: makeExpected({is_push: undefined}),
@@ -492,6 +501,34 @@ const tests = [
   },
   {
     args: makeInput({
+      htlcs: [makeHtlc({
+        amt_msat: '1250',
+        resolve_time: '0',
+        state: 'ACCEPTED',
+      })],
+      preimage_released: true,
+      settle_date: '0',
+      settle_index: '0',
+      state: 'ACCEPTED',
+    }),
+    description: 'An accepted invoice that revealed its secret is confirming',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      confirming: 1,
+      confirming_mtokens: '1250',
+      is_confirming: true,
+      is_secret_revealed: true,
+      payments: [makePayment({
+        is_confirming: true,
+        is_secret_revealed: true,
+        mtokens: '1250',
+        pending_index: 1,
+        tokens: 1,
+      })],
+    }),
+  },
+  {
+    args: makeInput({
       htlcs: [makeHtlc({resolve_time: '2', state: 'SETTLED'})],
       preimage_released: true,
       settle_date: '2',
@@ -529,6 +566,56 @@ const tests = [
       payments: [
         makePayment({
           canceled_at: '1970-01-01T00:00:02.000Z',
+          is_canceled: true,
+          is_secret_revealed: true,
+        }),
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+        }),
+      ],
+      received_mtokens: '1',
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [makeHtlc({resolve_time: '2', state: 'CANCELED'})],
+      preimage_released: true,
+      settle_date: '0',
+      settle_index: '0',
+      state: 'CANCELED',
+    }),
+    description: 'A canceled payment after a reveal has its secret revealed',
+    expected: makeExpected({
+      confirmed_index: undefined,
+      is_canceled: true,
+      is_secret_revealed: true,
+      payments: [makePayment({
+        canceled_at: '1970-01-01T00:00:02.000Z',
+        is_canceled: true,
+        is_secret_revealed: true,
+      })],
+    }),
+  },
+  {
+    args: makeInput({
+      htlcs: [
+        makeHtlc({resolve_time: '1', state: 'CANCELED'}),
+        makeHtlc({htlc_index: '2', resolve_time: '2', state: 'SETTLED'}),
+      ],
+      preimage_released: true,
+      settle_date: '2',
+      state: 'SETTLED',
+    }),
+    description: 'An earlier canceled payment shares the revealed secret',
+    expected: makeExpected({
+      confirmed_at: '1970-01-01T00:00:02.000Z',
+      is_confirmed: true,
+      is_secret_revealed: true,
+      payments: [
+        makePayment({
+          canceled_at: '1970-01-01T00:00:01.000Z',
           is_canceled: true,
           is_secret_revealed: true,
         }),
@@ -583,6 +670,61 @@ const tests = [
       state: 'SETTLED',
     }),
     description: 'A confirmed invoice can have a later payment confirming',
+    expected: makeExpected({
+      confirmed_at: '1970-01-01T00:00:02.000Z',
+      confirming: 2,
+      confirming_mtokens: '2000',
+      is_confirmed: true,
+      is_secret_revealed: true,
+      payments: [
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+          mtokens: '600',
+        }),
+        makePayment({
+          confirmed_at: '1970-01-01T00:00:02.000Z',
+          is_confirmed: true,
+          is_secret_revealed: true,
+          mtokens: '501',
+        }),
+        makePayment({
+          is_confirming: true,
+          is_secret_revealed: true,
+          mtokens: '2000',
+          pending_index: 3,
+          tokens: 2,
+        }),
+      ],
+      received: 1,
+      received_mtokens: '1101',
+    }),
+  },
+  {
+    args: makeInput({
+      amt_paid_msat: '3101',
+      amt_paid_sat: '3',
+      htlcs: [
+        makeHtlc({amt_msat: '600', resolve_time: '2', state: 'SETTLED'}),
+        makeHtlc({
+          amt_msat: '501',
+          htlc_index: '2',
+          resolve_time: '2',
+          state: 'SETTLED',
+        }),
+        makeHtlc({
+          amt_msat: '2000',
+          htlc_index: '3',
+          resolve_time: '0',
+          state: 'ACCEPTED',
+        }),
+      ],
+      preimage_released: true,
+      settle_date: '2',
+      state: 'SETTLED',
+    }),
+    description: 'A later accepted payment after a reveal is confirming',
     expected: makeExpected({
       confirmed_at: '1970-01-01T00:00:02.000Z',
       confirming: 2,

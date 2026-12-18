@@ -9,7 +9,7 @@ export type GetLockedUtxosArgs = AuthenticatedLightningArgs;
 export type GetLockedUtxosResult = {
   utxos: {
     /** Lock Expires At ISO 8601 Date String */
-    lock_expires_at: string;
+    lock_expires_at?: string;
     /** Locking Id Hex String */
     lock_id: string;
     /** Outpoint Output Script Hex */

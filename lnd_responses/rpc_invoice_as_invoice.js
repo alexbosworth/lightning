@@ -1,8 +1,10 @@
 const {featureFlagDetails} = require('bolt09');
 
 const htlcAsPayment = require('./htlc_as_payment');
+const {htlcStates} = require('./constants');
 const {invoiceStates} = require('./constants');
 
+const {assign} = Object;
 const bySettleIndex = (a, b) => Number(b.settle_index) - Number(a.settle_index);
 const dateFrom = epoch => new Date(1e3 * epoch).toISOString();
 const emptyHash = Buffer.alloc(32).toString('hex');
@@ -28,6 +30,7 @@ const {values} = Object;
     }
     amt_paid_msat: <LND Aggregate Paid Millitokens String>
     amt_paid_sat: <LND Aggregate Paid Tokens String>
+    [bolt12_detail]: <BOLT 12 Invoice Details Object>
     cltv_expiry: <CLTV Expiration Delta String>
     creation_date: <Creation Date Epoch Seconds String>
     description_hash: <Description Hash Buffer Object>
@@ -124,7 +127,7 @@ const {values} = Object;
       is_confirmed: <Payment is Confirmed Bool>
       is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
-      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
+      is_secret_revealed: <Secret Preimage is Revealed Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>
@@ -167,14 +170,31 @@ module.exports = args => {
     throw new Error('ExpectedArrayOfResponseHtlcs');
   }
 
-  const htlcs = args.htlcs.filter(n => !!n.accept_height);
-  const payments = htlcs.map(htlcAsPayment);
+  const isReleased = !!args.preimage_released;
+
+  const htlcs = args.htlcs.filter(n => !!n.accept_height).map(htlc => {
+    // Exit early when the HTLC is not shown as accepted after a reveal
+    if (!isReleased || htlc.state !== htlcStates.accepted) {
+      return htlc;
+    }
+
+    // LND shows a confirming HTLC as accepted by default after a reveal
+    return assign({}, htlc, {state: htlcStates.confirming});
+  });
+
+  // Once the invoice secret is released it is revealed for every payment
+  const payments = htlcs.map(htlcAsPayment).map(payment => assign(payment, {
+    is_secret_revealed: isReleased || payment.is_secret_revealed,
+  }));
 
   if (args.memo === undefined) {
     throw new Error('ExpectedMemoInLookupInvoiceResponse');
   }
 
-  if (!args.is_amp && !args.is_keysend && !args.payment_request) {
+  // BOLT 12 invoices have no BOLT 11 payment request
+  const isBolt12 = !!args.bolt12_detail;
+
+  if (!args.is_amp && !args.is_keysend && !isBolt12 && !args.payment_request) {
     throw new Error('ExpectedPaymentRequestForInvoice');
   }
 
@@ -204,15 +224,20 @@ module.exports = args => {
   const descHash = args.description_hash;
   const expiresInMs = Number(args.expiry) * msPerSec;
   const hasSettleDate = !!Number(args.settle_date);
+  const isAccepted = args.state === invoiceStates.accepted;
   const isAmpPush = !args.payment_request && !!args.is_amp;
   const isConfirmed = args.state === invoiceStates.received;
-  const isHeld = args.state === invoiceStates.accepted;
+  const isPendingSettle = args.state === invoiceStates.confirming;
   const mtok = (BigInt(args.value) * mtokensPerToken).toString();
   const payment = args.payment_addr.toString('hex');
 
   const createdAtMs = createdAtEpochTime * msPerSec;
   const hasPaymentId = !!payment && payment !== emptyHash;
+  const isHeld = isAccepted && !isReleased;
   const settleDate = hasSettleDate ? args.settle_date : ampSettled.settle_time;
+
+  // LND shows a confirming invoice as accepted by default after a reveal
+  const isConfirming = isPendingSettle || (isAccepted && isReleased);
 
   const confirmedAt = !!settleDate ? dateFrom(settleDate) : undefined;
 
@@ -253,7 +278,7 @@ module.exports = args => {
     index: Number(args.add_index),
     is_canceled: args.state === invoiceStates.canceled || undefined,
     is_confirmed: isConfirmed,
-    is_confirming: args.state === invoiceStates.confirming || undefined,
+    is_confirming: isConfirming || undefined,
     is_held: isHeld || undefined,
     is_private: args.private,
     is_push: isAmpPush || args.is_keysend || undefined,

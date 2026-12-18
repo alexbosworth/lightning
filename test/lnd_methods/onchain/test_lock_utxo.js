@@ -56,6 +56,15 @@ const tests = [
     error: [404, 'OutpointToLockNotFoundInUtxoSet'],
   },
   {
+    args: makeArgs({
+      lnd: {wallet: {leaseOutput: ({}, cbk) => cbk({
+        details: 'unknown output: unknown output',
+      })}},
+    }),
+    description: 'An unknown output error with context is not found',
+    error: [404, 'OutpointToLockNotFoundInUtxoSet'],
+  },
+  {
     args: makeArgs({lnd: {wallet: {leaseOutput: ({}, cbk) => cbk('err')}}}),
     description: 'LND errors are returned',
     error: [503, 'UnexpectedErrorLockingUtxo', {err: 'err'}],
@@ -69,6 +78,24 @@ const tests = [
     args: makeArgs({lnd: {wallet: {leaseOutput: ({}, cbk) => cbk(null, {})}}}),
     description: 'An expiration is expected',
     error: [503, 'ExpectedExpirationDateForLockedUtxo'],
+  },
+  {
+    args: makeArgs({
+      id: Buffer.alloc(32).toString('hex'),
+      lnd: {
+        wallet: {
+          leaseOutput: ({}, cbk) => cbk(null, {
+            expiration: '18446744011573954816',
+            no_expiry: true,
+          }),
+        },
+      },
+    }),
+    description: 'A renewed lease with no expiry has no expiration date',
+    expected: {
+      expires_at: undefined,
+      id: Buffer.alloc(32).toString('hex'),
+    },
   },
   {
     args: makeArgs({id: Buffer.alloc(32).toString('hex')}),

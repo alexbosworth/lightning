@@ -72,7 +72,7 @@ const updateEvent = 'invoice_updated';
       is_confirmed: <Payment is Confirmed Bool>
       is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
-      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
+      is_secret_revealed: <Secret Preimage is Revealed Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>

@@ -42,13 +42,21 @@ service WalletKit {
     lock's expiration is returned. The expiration of the lock can be extended by
     successive invocations of this RPC. Outputs can be unlocked before their
     expiration through `ReleaseOutput`.
+
+    Set no_expiry to reserve an unused output without a timeout. The owner
+    must release an abandoned reservation; the first confirmed spend removes
+    it automatically. This requires wallet support for the requested lifetime.
+
+    Renewing the same lease with the same ID and no_expiry unset preserves
+    its existing lifetime.
     */
     rpc LeaseOutput (LeaseOutputRequest) returns (LeaseOutputResponse);
 
     /* lncli: `wallet releaseoutput`
     ReleaseOutput unlocks an output, allowing it to be available for coin
     selection if it remains unspent. The ID should match the one used to
-    originally lock the output.
+    originally lock the output. A retained release-after-spend lease can also be
+    released after its spending transaction has been observed.
     */
     rpc ReleaseOutput (ReleaseOutputRequest) returns (ReleaseOutputResponse);
 
@@ -86,6 +94,63 @@ service WalletKit {
     wallet accounts and return only those matching.
     */
     rpc ListAccounts (ListAccountsRequest) returns (ListAccountsResponse);
+
+    /* lncli: `wallet accounts create`
+    XCreateAccount is an experimental API that creates a new named account
+    within the wallet, deriving the account's keys from the wallet's master
+    key.
+
+    In contrast to ImportAccount, which registers a watch-only account from an
+    externally supplied extended public key, the account created here is fully
+    owned by the wallet: it derives its own addresses and can sign for its own
+    outputs. That makes it usable as an isolated pocket of funds inside a single
+    wallet, because coin selection, change, balance and address derivation can
+    all be scoped to it by name.
+
+    NOTE: The X prefix marks this API as experimental: it may change or be
+    removed without the usual deprecation period. It additionally requires
+    i_know_what_i_am_doing on release builds, because a seed-only restore does
+    not rediscover the funds an account created here holds; see the recovery
+    note below. That second gate comes off once recovery handles these
+    accounts, at which point the X can be dropped too.
+
+    NOTE: The wallet must be unlocked, as deriving the account key requires
+    access to the master private key.
+
+    NOTE: The call is not idempotent, and the account is created before the
+    response is sent. A client that cancels or times out may still have had
+    the account created, in which case its retry fails with "already exists"
+    — indistinguishable from a genuine name clash. Check ListAccounts before
+    retrying.
+
+    NOTE: The account's address type is permanent and also fixes the type of
+    its change outputs. lnd resolves a custom account name within the key
+    scope implied by the requested address type, so every later call must ask
+    for the address type that maps to the same scope or the account will
+    appear not to exist. NextAddr and NewAddress take lnrpc.AddressType,
+    which has no HYBRID_NESTED_WITNESS_PUBKEY_HASH member: an account created
+    as HYBRID_NESTED_WITNESS_PUBKEY_HASH must be addressed with
+    NESTED_PUBKEY_HASH, which maps to the same BIP-0049Plus scope.
+    TAPROOT_PUBKEY and WITNESS_PUBKEY_HASH map across unchanged.
+
+    NOTE: Funds held in an account created here are not rediscovered by a
+    seed-only recovery, because lnd's recovery scan only rederives addresses
+    for the wallet's default account (btcwallet's RecoveryManager hardcodes
+    waddrmgr.DefaultAccountNum). They are still recoverable, but only by
+    reconstructing the account first, and the account name is not what has to
+    be reproduced: accounts are derived from an index that btcwallet assigns
+    sequentially per key scope, shared with accounts created by ImportAccount.
+
+    To keep an account recoverable, record its key scope, the account index
+    (the account's derivation_path in the response), and how many addresses
+    it has issued. To restore: re-create every account in that key scope in
+    their original order so the index counter lands on the same value,
+    re-derive at least as many addresses as were previously issued with
+    NextAddr — a rescan only searches for addresses already present in the
+    wallet database, and a freshly created account has none — and only then
+    rescan with --reset-wallet-transactions.
+    */
+    rpc XCreateAccount (XCreateAccountRequest) returns (XCreateAccountResponse);
 
     /* lncli: `wallet requiredreserve`
     RequiredReserve returns the minimum amount of satoshis that should be kept
@@ -335,6 +400,14 @@ service WalletKit {
     After either selecting or verifying the inputs, all input UTXOs are locked
     with an internal app ID.
 
+    Set input_lease_no_expiry to reserve acquired inputs without a timeout
+    until owner release or their first confirmed spend. A custom_lock_id is
+    required and must be persisted before funding so abandoned inputs can be
+    released. This requires wallet support for the requested lifetime.
+
+    Wallet capability is checked even when coin selection does not need to
+    acquire an input lease.
+
     NOTE: If this method returns without an error, it is the caller's
     responsibility to either spend the locked UTXOs (by finalizing and then
     publishing the transaction) or to unlock/release the locked UTXOs in case of
@@ -398,6 +471,10 @@ message ListUnspentResponse {
 }
 
 message LeaseOutputRequest {
+    // Preserve the wire identity of the retired count-based lifetime option.
+    reserved 4;
+    reserved "release_after_spend_confs";
+
     /*
     An ID of 32 random bytes that must be unique for each distinct application
     using this RPC which will be used to bound the output lease to.
@@ -407,16 +484,33 @@ message LeaseOutputRequest {
     // The identifying outpoint of the output being leased.
     lnrpc.OutPoint outpoint = 2;
 
-    // The time in seconds before the lock expires. If set to zero, the default
-    // lock duration is used.
+    // The time in seconds before a time-controlled lock expires. If set to
+    // zero, the default lock duration is used. Cannot be combined with
+    // no_expiry.
     uint64 expiration_seconds = 3;
+
+    // Reserve the unused output without a timeout until owner release or its
+    // first confirmed spend. Cannot be combined with a non-zero
+    // expiration_seconds. Omission preserves the existing lifetime; it does
+    // not convert the lease to a timed lease.
+    bool no_expiry = 5;
 }
 
 message LeaseOutputResponse {
+    // Prevent reuse of the removed count-based policy readback.
+    reserved 2;
+    reserved "release_after_spend_confs";
+
     /*
-    The absolute expiration of the output lease represented as a unix timestamp.
+    The absolute expiration of a time-controlled output lease represented as a
+    unix timestamp. No-expiry leases do not use this timestamp.
     */
     uint64 expiration = 1;
+
+    // The effective no-timeout policy with cleanup at the first confirmed
+    // spend. If renewal readback fails, ListLeases can refresh this
+    // informational value.
+    bool no_expiry = 3;
 }
 
 message ReleaseOutputRequest {
@@ -585,6 +679,53 @@ message ListAccountsRequest {
 
 message ListAccountsResponse {
     repeated Account accounts = 1;
+
+    /*
+    The birthday of the wallet's master key, expressed in seconds since the unix
+    epoch. This is the earliest time keys derived from the wallet's own master
+    key could have been used, so it is where a chain rescan for those keys has
+    to start. Independently imported accounts added via ImportAccount can have
+    older on-chain history and are not bounded by this timestamp. A value of 0
+    means the birthday is unknown. The accounts above are extended public keys,
+    which carry no notion of when they were created, so this value is exported
+    alongside them for watch-only wallet imports and corresponds to the
+    WatchOnly.master_key_birthday_timestamp field of the InitWallet request.
+    */
+    uint64 master_key_birthday_timestamp = 2;
+}
+
+message XCreateAccountRequest {
+    // The name to identify the new account with. The name must not be empty and
+    // must not already be in use by another account, in any key scope. The
+    // names of the wallet's built-in accounts ("default" and "imported") are
+    // reserved and cannot be used.
+    string name = 1;
+
+    // The type of addresses the account should hold, which selects the BIP-0043
+    // key scope the account is created under. A custom account only ever exists
+    // within a single key scope, so this permanently fixes both the account's
+    // address type and the address type of its change outputs. If unset, an
+    // account holding taproot addresses is created.
+    //
+    // NESTED_WITNESS_PUBKEY_HASH is not accepted: a wallet-derived account
+    // carries no address schema of its own, so it would silently behave as
+    // HYBRID_NESTED_WITNESS_PUBKEY_HASH. Ask for that type explicitly if it
+    // is what you want.
+    AddressType address_type = 2;
+
+    /*
+    Override the requirement for being in dev mode by setting this to true and
+    confirming the user knows what they are doing: funds held in an account
+    created here are not rediscovered by a seed-only restore, so recovering
+    them requires having recorded the account's key scope and index and the
+    number of addresses it issued.
+    */
+    bool i_know_what_i_am_doing = 3;
+}
+
+message XCreateAccountResponse {
+    // The newly created account.
+    Account account = 1;
 }
 
 message RequiredReserveRequest {
@@ -1304,11 +1445,7 @@ message BumpFeeRequest {
     // estimate the starting fee rate for the fee function.
     uint32 target_conf = 2;
 
-    /*
-    Deprecated, use sat_per_vbyte.
-    The fee rate, expressed in sat/vbyte, that should be used to spend the input
-    with.
-    */
+    // Removed, use sat_per_vbyte.
     uint32 sat_per_byte = 3 [deprecated = true];
 
     /*
@@ -1466,6 +1603,10 @@ enum ChangeAddressType {
 }
 
 message FundPsbtRequest {
+    // Preserve the wire identity of the retired count-based lifetime option.
+    reserved 15;
+    reserved "input_release_after_spend_confs";
+
     oneof template {
         /*
         Use an existing PSBT packet as the template for the funded PSBT.
@@ -1551,13 +1692,22 @@ message FundPsbtRequest {
 
     // The custom lock ID to use for the inputs in the funded PSBT. The value
     // if set must be exactly 32 bytes long. If empty, the default lock ID will
-    // be used.
+    // be used. This field is required when input_lease_no_expiry is true and
+    // must not be all zero or LND's reserved internal lock ID. Persist it
+    // before funding and use ReleaseOutput to unlock an abandoned PSBT whose
+    // spend never confirms.
     bytes custom_lock_id = 13;
 
-    // If set, then the inputs in the funded PSBT will be locked for the
-    // specified duration. The lock duration is specified in seconds. If not
-    // set, the default lock duration will be used.
+    // If set, then time-controlled input leases in the funded PSBT will be
+    // locked for the specified duration in seconds. If not set, the default
+    // lock duration is used. Cannot be combined with input_lease_no_expiry.
     uint64 lock_expiration_seconds = 14;
+
+    // Reserve each newly acquired input without a timeout until owner release
+    // or its first confirmed spend. Requires a persisted custom_lock_id and
+    // cannot be combined with lock_expiration_seconds. Pre-existing input
+    // leases are unchanged.
+    bool input_lease_no_expiry = 16;
 }
 message FundPsbtResponse {
     /*
@@ -1629,6 +1779,10 @@ message PsbtCoinSelect {
 }
 
 message UtxoLease {
+    // Prevent reuse of the removed count-based policy readback.
+    reserved 6;
+    reserved "release_after_spend_confs";
+
     /*
     A 32 byte random ID that identifies the lease.
     */
@@ -1638,7 +1792,8 @@ message UtxoLease {
     lnrpc.OutPoint outpoint = 2;
 
     /*
-    The absolute expiration of the output lease represented as a unix timestamp.
+    The absolute expiration of a time-controlled output lease represented as a
+    unix timestamp. No-expiry leases do not use this timestamp.
     */
     uint64 expiration = 3;
 
@@ -1651,6 +1806,16 @@ message UtxoLease {
     The value of the leased output in satoshis.
     */
     uint64 value = 5;
+
+    // The block height where the spending transaction first confirmed. Zero
+    // means no confirmed spend was observed. A negative value means a
+    // previously observed spend was disconnected and is awaiting
+    // reconfirmation. The only negative value emitted is -1; its magnitude
+    // carries no additional information.
+    int32 confirmed_spend_height = 7;
+
+    // True for no-timeout leases removed at the first confirmed spend.
+    bool no_expiry = 8;
 }
 
 message SignPsbtRequest {

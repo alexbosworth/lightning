@@ -14,7 +14,7 @@ export type LockUtxoArgs = AuthenticatedLightningArgs<{
 
 export type LockUtxoResult = {
   /** Lock Expires At ISO 8601 Date */
-  expires_at: string;
+  expires_at?: string;
   /** Locking Id Hex */
   id: string;
 };

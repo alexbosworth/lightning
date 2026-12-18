@@ -42,7 +42,9 @@ export type SubscribeToForwardRequestsForwardRequestEvent = {
   /** Hex Serialized Next-Hop Onion Packet To Forward */
   onion?: string;
   /** Requested Outbound Channel Standard Format Id */
-  out_channel: string;
+  out_channel?: string;
+  /** Requested Next Hop Node Public Key Hex */
+  out_public_key?: string;
   /** Reject Forward */
   reject: (args?: {
     /** Hop Onion Shared Secret Hex */

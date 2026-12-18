@@ -25,6 +25,7 @@ const numberAsChannelId = number => chanFormat({number}).channel;
     outgoing_amount_msat: <Outgoing Amount Millitokens String>
     outgoing_expiry: <HTLC CLTV Timeout Height Number>
     outgoing_requested_chan_id: <Outgoing Requested Channel Id String>
+    [outgoing_requested_node_id]: <Outgoing Requested Node Id Buffer Object>
     payment_hash: <Preimage Hash Buffer Object>
   }
 
@@ -45,7 +46,8 @@ const numberAsChannelId = number => chanFormat({number}).channel;
     }]
     mtokens: <Millitokens to Forward To Next Peer String>
     [onion]: <Hex Serialized Next-Hop Onion Packet To Forward String>
-    out_channel: <Requested Outbound Channel Standard Format Id String>
+    [out_channel]: <Requested Outbound Channel Standard Format Id String>
+    [out_public_key]: <Requested Next Hop Node Public Key Hex String>
     timeout: <CLTV Timeout Height Number>
     tokens: <Tokens to Forward to Next Peer Rounded Down Number>
   }
@@ -99,6 +101,11 @@ module.exports = forward => {
   const outgoingAmount = BigInt(forward.outgoing_amount_msat);
 
   const hasOnion = !!forward.onion_blob && !!forward.onion_blob.length;
+  const nodeId = forward.outgoing_requested_node_id;
+
+  // A forward to a node has a placeholder in place of an outbound channel
+  const hasNodeId = isBuffer(nodeId) && !!nodeId.length;
+  const outChannel = numberAsChannelId(forward.outgoing_requested_chan_id);
   const totalFeeAmount = incomingAmount - outgoingAmount;
 
   return {
@@ -118,7 +125,8 @@ module.exports = forward => {
     }),
     mtokens: forward.outgoing_amount_msat,
     onion: hasOnion ? forward.onion_blob.toString('hex') : undefined,
-    out_channel: numberAsChannelId(forward.outgoing_requested_chan_id),
+    out_channel: hasNodeId ? undefined : outChannel,
+    out_public_key: hasNodeId ? bufferAsHex(nodeId) : undefined,
     timeout: forward.incoming_expiry,
     tokens: safeTokens({mtokens: forward.outgoing_amount_msat}).tokens,
   };

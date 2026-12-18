@@ -16,6 +16,9 @@ const updateEvent = 'invoice_updated';
   `is_confirming` and `is_secret_revealed` are not supported on LND 0.21.8 and
   below
 
+  LND 0.22.0 sends no `is_confirming` update after the first update unless
+  `invoices.usestatuspendingsettle` is set
+
   {
     id: <Invoice Payment Preimage Hash Hex String>
     lnd: <Authenticated LND API Object>
@@ -64,7 +67,7 @@ const updateEvent = 'invoice_updated';
       is_confirmed: <Payment is Confirmed Bool>
       is_confirming: <Payment is Pending Final Settlement Bool>
       is_held: <Payment is Held Bool>
-      is_secret_revealed: <HTLC State Indicates Preimage Release Bool>
+      is_secret_revealed: <Secret Preimage is Revealed Bool>
       messages: [{
         type: <Message Type Number String>
         value: <Raw Value Hex String>
