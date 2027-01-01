@@ -215,6 +215,16 @@ const tests = [
     error: [400, 'ExpectedAuthenticatedLndToPayPaymentRequest'],
   },
   {
+    args: makeArgs({mtokens: '1000.5000', tokens: undefined}),
+    description: 'A valid amount is required',
+    error: [400, 'ExpectedValidAmountToPay'],
+  },
+  {
+    args: makeArgs({max_fee: undefined, max_fee_mtokens: '1000.5000'}),
+    description: 'A valid max fee is required',
+    error: [400, 'ExpectedValidMaxFeeToPay'],
+  },
+  {
     args: makeArgs({request: undefined}),
     description: 'A request is required',
     error: [400, 'ExpectedPaymentRequestToPayViaPaymentRequest'],

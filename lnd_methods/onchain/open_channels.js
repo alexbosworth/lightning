@@ -6,6 +6,7 @@ const asyncMap = require('async/map');
 const {returnResult} = require('asyncjs-util');
 
 const cancelPendingChannel = require('./cancel_pending_channel');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const anchors = 'ANCHORS';
@@ -105,6 +106,26 @@ module.exports = (args, cbk) => {
 
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedAuthenticatedLndToOpenChannels']);
+        }
+
+        if (!args.channels.every(n => isAmount(n.capacity))) {
+          return cbk([400, 'ExpectedValidCapacityToOpenChannels']);
+        }
+
+        if (!args.channels.every(n => isAmount(n.give_tokens))) {
+          return cbk([400, 'ExpectedValidGiveTokensToOpenChannels']);
+        }
+
+        if (!args.channels.every(n => isAmount(n.base_fee_mtokens))) {
+          return cbk([400, 'ExpectedValidBaseFeesToOpenChannels']);
+        }
+
+        if (!args.channels.every(n => isAmount(n.fee_rate))) {
+          return cbk([400, 'ExpectedValidFeeRatesToOpenChannels']);
+        }
+
+        if (!args.channels.every(n => isAmount(n.min_htlc_mtokens))) {
+          return cbk([400, 'ExpectedValidMinHtlcsToOpenChannels']);
         }
 
         return cbk();

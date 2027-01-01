@@ -1,5 +1,20 @@
 # Versions
 
+## 17.0.0
+
+- `createOffer`: Add method to create a BOLT 12 offer to receive payments
+- `decodeOffer`: Add method to get the details of a BOLT 12 offer
+- `disableOffer`: Add method to stop a BOLT 12 offer from being paid
+- `enableOffer`: Add method to let a disabled BOLT 12 offer be paid again
+- `getOffers`: Add method to get created BOLT 12 offers
+- `isDestinationPayable`: Add support for `incoming_peer` to set the final hop
+- `sendToChainAddress`: Add support for `inputs` to specify the UTXOs to spend
+
+### Breaking Changes
+
+- `fundPsbt`, `openChannel`: `inputs` can no longer be an empty array, leave
+    out `inputs` to have LND select the UTXOs to spend
+
 ## 16.0.1
 
 - Add support for LND 0.22.0

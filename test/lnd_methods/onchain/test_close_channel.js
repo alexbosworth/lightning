@@ -219,6 +219,26 @@ const tests = [
     error: [400, 'UnexpectedFeeSettingForForceCloseChannel'],
   },
   {
+    args: makeArgs({max_tokens_per_vbyte: 0.5}),
+    description: 'A maximum fee rate below one is not supported',
+    error: [400, 'ExpectedValidMaxTokensPerVbyteForChannelClose'],
+  },
+  {
+    args: makeArgs({max_tokens_per_vbyte: '12.345678901'}),
+    description: 'A valid maximum fee rate is required',
+    error: [400, 'ExpectedValidMaxTokensPerVbyteForChannelClose'],
+  },
+  {
+    args: makeArgs({tokens_per_vbyte: 0.5}),
+    description: 'A fee rate below one is not supported',
+    error: [400, 'ExpectedValidTokensPerVbyteForChannelClose'],
+  },
+  {
+    args: makeArgs({tokens_per_vbyte: '12.345678901'}),
+    description: 'A valid fee rate is required',
+    error: [400, 'ExpectedValidTokensPerVbyteForChannelClose'],
+  },
+  {
     args: makeArgs({lnd: makeLnd({pending: [{err: 'err'}]})}),
     description: 'A pending channels error is returned',
     error: [503, 'UnexpectedPendingChannelsErr', {err: 'err'}],

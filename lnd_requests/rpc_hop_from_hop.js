@@ -1,5 +1,7 @@
 const {chanNumber} = require('bolt07');
 
+const {isAmount} = require('./../bolt00');
+
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
 const millitokensAsTokens = n => Number(BigInt(n) / BigInt(1e3));
 
@@ -49,6 +51,10 @@ module.exports = args => {
 
   if (!args.fee_mtokens) {
     throw new Error('ExpectedFeeMillitokensToMapRpcHopFromHop');
+  }
+
+  if (!isAmount(args.forward_mtokens)) {
+    throw new Error('ExpectedValidForwardAmountToMapRpcHopFromHop');
   }
 
   if (!!args.path_key && !args.encrypted_data) {

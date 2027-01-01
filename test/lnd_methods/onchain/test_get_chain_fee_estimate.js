@@ -36,6 +36,34 @@ const tests = [
   {
     args: {
       lnd: {default: {estimateFee: ({}, cbk) => cbk('err')}},
+      send_to: [{address: 'a', tokens: 1000}, {address: 'a', tokens: 2000}],
+    },
+    description: 'An address is expected to only be sent to once',
+    error: [400, 'UnexpectedDuplicateAddressInEstimateChainFee'],
+  },
+  {
+    args: {
+      lnd: {default: {estimateFee: ({}, cbk) => cbk('err')}},
+      send_to: [{address: 'address', tokens: '1000000.50'}],
+    },
+    description: 'A string of tokens is expected to be a whole number',
+    error: [400, 'ExpectedValidSendToTokensInEstimateChainFee'],
+  },
+  {
+    args: {
+      lnd: {default: {estimateFee: (req, cbk) => cbk(req.AddrToAmount)}},
+      send_to: [{address: 'a', tokens: 1000000}, {address: 'b', tokens: '2'}],
+    },
+    description: 'Send to tokens are sent unchanged',
+    error: [
+      503,
+      'UnexpectedErrEstimatingFeeForChainSend',
+      {err: {a: 1000000, b: '2'}},
+    ],
+  },
+  {
+    args: {
+      lnd: {default: {estimateFee: ({}, cbk) => cbk('err')}},
       send_to: [{address: 'address', tokens: 1}],
     },
     description: 'An error is passed back from fee estimate',

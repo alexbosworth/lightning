@@ -2,6 +2,7 @@ const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
 const {getHeight} = require('./../generic');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const defaultTargetConfirmations = 1008;
@@ -9,6 +10,7 @@ const isHash = n => /^[0-9A-F]{64}$/i.test(n);
 const isNumber = n => !isNaN(n);
 const messageExternalUtxo = 'the passed output does not belong to the wallet';
 const method = 'bumpFee';
+const minMaxFee = 1;
 const positive = number => number > 0 ? number : 1;
 const type = 'wallet';
 
@@ -37,6 +39,15 @@ module.exports = (args, cbk) => {
       validate: cbk => {
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedLndToRequestChainFeeIncrease']);
+        }
+
+        if (!isAmount(args.max_fee)) {
+          return cbk([400, 'ExpectedValidMaxFeeToRequestChainFeeIncrease']);
+        }
+
+        // A budget of zero would be sent, which LND takes as no maximum set
+        if (args.max_fee !== undefined && !(args.max_fee >= minMaxFee)) {
+          return cbk([400, 'ExpectedHigherMaxFeeToRequestChainFeeIncrease']);
         }
 
         if (!isHash(args.transaction_id)) {

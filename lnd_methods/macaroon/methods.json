@@ -1,10 +1,10 @@
 {
   "addAdvertisedFeature": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "addExternalSocket": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "addPeer": {
@@ -56,6 +56,14 @@
     "method": "AddInvoice",
     "type": "default"
   },
+  "createOffer": {
+    "method": "CreateOffer",
+    "type": "invoices"
+  },
+  "decodeOffer": {
+    "method": "DecodeOffer",
+    "type": "invoices"
+  },
   "decodePaymentRequest": {
     "method": "DecodePayReq",
     "type": "default"
@@ -97,6 +105,10 @@
     "method": "UpdateChanStatus",
     "type": "router"
   },
+  "disableOffer": {
+    "method": "DisableOffer",
+    "type": "invoices"
+  },
   "disconnectWatchtower": {
     "method": "RemoveTower",
     "type": "tower_client"
@@ -104,6 +116,10 @@
   "enableChannel": {
     "method": "UpdateChanStatus",
     "type": "router"
+  },
+  "enableOffer": {
+    "method": "EnableOffer",
+    "type": "invoices"
   },
   "endGroupSigningSession": {
     "methods": ["MuSig2Cleanup", "MuSig2CombineSig"],
@@ -260,6 +276,10 @@
     "method": "GetNodeInfo",
     "type": "default"
   },
+  "getOffers": {
+    "method": "ListOffers",
+    "type": "invoices"
+  },
   "getPathfindingSettings": {
     "method": "GetMissionControlConfig",
     "type": "router"
@@ -389,15 +409,15 @@
     "type": "default"
   },
   "recoverFundsFromChannels": {
-    "method": "restoreChannelBackups",
+    "method": "RestoreChannelBackups",
     "type": "default"
   },
   "removeAdvertisedFeature": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "removeExternalSocket": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "removePeer": {
@@ -414,7 +434,7 @@
     "type": "wallet"
   },
   "revokeAccess": {
-    "method": "DeleteMacaroonId",
+    "method": "DeleteMacaroonID",
     "type": "default"
   },
   "sendMessage": {
@@ -574,11 +594,11 @@
     "type": "default"
   },
   "unlockUtxo": {
-    "method": "releaseOutput",
+    "method": "ReleaseOutput",
     "type": "wallet"
   },
   "updateAlias": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "updateChainTransaction": {
@@ -586,7 +606,7 @@
     "type": "wallet"
   },
   "updateColor": {
-    "method": "updateNodeAnnouncement",
+    "method": "UpdateNodeAnnouncement",
     "type": "peers"
   },
   "updateConnectedWatchtower": {

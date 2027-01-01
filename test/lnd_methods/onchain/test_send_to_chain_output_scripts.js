@@ -34,6 +34,27 @@ const tests = [
     error: [400, 'ExpectedSendToOutputScriptsAndTokens'],
   },
   {
+    args: makeArgs({send_to: [{script: '00', tokens: 1000000.5}]}),
+    description: 'Amounts to send are expected to be whole numbers',
+    error: [400, 'ExpectedWholeNumberAmountsToSendToScripts'],
+  },
+  {
+    args: makeArgs({
+      lnd: {
+        wallet: {
+          sendOutputs: ({outputs}, cbk) => cbk(outputs.map(n => n.value)),
+        },
+      },
+      send_to: [{script: '00', tokens: 1000000}, {script: '01', tokens: '2'}],
+    }),
+    description: 'Amounts to send are sent unchanged',
+    error: [
+      500,
+      'UnexpectedSendToChainOutputScriptsErr',
+      {err: ['1000000', '2']},
+    ],
+  },
+  {
     args: makeArgs({fee_mtokens_per_vbyte: 1, fee_tokens_per_vbyte: 1}),
     description: 'Only one of fee mtokens and fee tokens can be set',
     error: [400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth'],
@@ -42,6 +63,16 @@ const tests = [
     args: makeArgs({fee_mtokens_per_vbyte: 0}),
     description: 'Fee mtokens are expected to be a positive integer',
     error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToSendToChain'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: -1}),
+    description: 'A fee rate cannot be negative',
+    error: [400, 'ExpectedValidFeeTokensPerVbyteToSendToChain'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: NaN}),
+    description: 'A fee rate is expected to be a number',
+    error: [400, 'ExpectedValidFeeTokensPerVbyteToSendToChain'],
   },
   {
     args: makeArgs({
@@ -91,6 +122,20 @@ const tests = [
       is_confirmed: false,
       is_outgoing: true,
       tokens: 1,
+    },
+  },
+  {
+    args: makeArgs({
+      send_to: [{script: '00', tokens: 1000}, {script: '01', tokens: '2000'}],
+    }),
+    description: 'The total sent is a number',
+    expected: {
+      transaction,
+      confirmation_count: 0,
+      id: transactionId,
+      is_confirmed: false,
+      is_outgoing: true,
+      tokens: 3000,
     },
   },
   {

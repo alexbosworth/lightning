@@ -13,8 +13,10 @@ const {createChainAddress} = require('./lnd_methods');
 const {createFundedPsbt} = require('./lnd_methods');
 const {createHodlInvoice} = require('./lnd_methods');
 const {createInvoice} = require('./lnd_methods');
+const {createOffer} = require('./lnd_methods');
 const {createSeed} = require('./lnd_methods');
 const {createWallet} = require('./lnd_methods');
+const {decodeOffer} = require('./lnd_methods');
 const {decodePaymentRequest} = require('./lnd_methods');
 const {deleteChainTransaction} = require('./lnd_methods');
 const {deleteFailedPayAttempts} = require('./lnd_methods');
@@ -25,8 +27,10 @@ const {deletePayments} = require('./lnd_methods');
 const {deletePendingChannel} = require('./lnd_methods');
 const {diffieHellmanComputeSecret} = require('./lnd_methods');
 const {disableChannel} = require('./lnd_methods');
+const {disableOffer} = require('./lnd_methods');
 const {disconnectWatchtower} = require('./lnd_methods');
 const {enableChannel} = require('./lnd_methods');
+const {enableOffer} = require('./lnd_methods');
 const {endGroupSigningSession} = require('./lnd_methods');
 const {fundPendingChannels} = require('./lnd_methods');
 const {fundPsbt} = require('./lnd_methods');
@@ -66,6 +70,7 @@ const {getNetworkCentrality} = require('./lnd_methods');
 const {getNetworkGraph} = require('./lnd_methods');
 const {getNetworkInfo} = require('./lnd_methods');
 const {getNode} = require('./lnd_methods');
+const {getOffers} = require('./lnd_methods');
 const {getPathfindingSettings} = require('./lnd_methods');
 const {getPayment} = require('./lnd_methods');
 const {getPayments} = require('./lnd_methods');
@@ -177,8 +182,10 @@ module.exports = {
   createFundedPsbt,
   createHodlInvoice,
   createInvoice,
+  createOffer,
   createSeed,
   createWallet,
+  decodeOffer,
   decodePaymentRequest,
   deleteChainTransaction,
   deleteFailedPayAttempts,
@@ -188,8 +195,10 @@ module.exports = {
   deletePayments,
   deletePendingChannel,
   disableChannel,
+  disableOffer,
   disconnectWatchtower,
   enableChannel,
+  enableOffer,
   endGroupSigningSession,
   diffieHellmanComputeSecret,
   fundPendingChannels,
@@ -230,6 +239,7 @@ module.exports = {
   getNetworkGraph,
   getNetworkInfo,
   getNode,
+  getOffers,
   getPathfindingSettings,
   getPayment,
   getPayments,

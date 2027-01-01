@@ -4,6 +4,7 @@ const {idForTransaction} = require('@alexbosworth/blockchain');
 const {returnResult} = require('asyncjs-util');
 
 const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const bufferAsHex = buffer => buffer.toString('hex');
@@ -13,9 +14,11 @@ const {isArray} = Array;
 const {isBuffer} = Buffer;
 const isFeeMtokens = n => isSafeInteger(n) && n > 0;
 const {isSafeInteger} = Number;
+const isTokens = n => isAmount(String(n));
 const method = 'sendOutputs';
 const minFeeRate = 1;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
+const sumOf = arr => arr.reduce((sum, n) => sum + n, Number());
 const type = 'wallet';
 const unconfirmedConfCount = 0;
 
@@ -74,12 +77,21 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToSendToChain']);
         }
 
+        if (!isAmount(feeTokens)) {
+          return cbk([400, 'ExpectedValidFeeTokensPerVbyteToSendToChain']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedLndToSendToChainOutputScripts']);
         }
 
         if (!isArray(args.send_to) || !args.send_to.length) {
           return cbk([400, 'ExpectedSendToOutputScriptsAndTokens']);
+        }
+
+        // Tokens are sent as a string, where a fraction becomes another amount
+        if (!args.send_to.every(n => isTokens(n.tokens))) {
+          return cbk([400, 'ExpectedWholeNumberAmountsToSendToScripts']);
         }
 
         return cbk();
@@ -132,7 +144,7 @@ module.exports = (args, cbk) => {
           id: idForTransaction({transaction}).id,
           is_confirmed: false,
           is_outgoing: true,
-          tokens: args.send_to.reduce((sum, n) => sum + n.tokens, Number()),
+          tokens: sumOf(args.send_to.map(({tokens}) => Number(tokens))),
         };
       })],
     },

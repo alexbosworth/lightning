@@ -37,6 +37,16 @@ const makeExpected = overrides => {
 
 const tests = [
   {
+    args: makeArgs({fee_tokens_per_vbyte: 0.5}),
+    description: 'A fee rate below one is not supported',
+    error: [400, 'ExpectedValidFeeRateWhenSendingToAddresses'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A string of a fee rate is expected to be a whole number',
+    error: [400, 'ExpectedValidFeeRateWhenSendingToAddresses'],
+  },
+  {
     args: makeArgs({lnd: undefined}),
     description: 'Expected lnd to send to chain address',
     error: [400, 'ExpectedLndToSendToChainAddresses'],
@@ -60,6 +70,26 @@ const tests = [
     args: makeArgs({send_to: [{address: 'address'}]}),
     description: 'Expected address to send to chain address',
     error: [400, 'ExpectedAddrsAndTokensWhenSendingToAddresses'],
+  },
+  {
+    args: makeArgs({
+      send_to: [{address: 'a', tokens: 1000}, {address: 'a', tokens: 2000}],
+    }),
+    description: 'An address is expected to only be sent to once',
+    error: [400, 'UnexpectedDuplicateAddrWhenSendingToAddresses'],
+  },
+  {
+    args: makeArgs({send_to: [{address: 'address', tokens: '1000000.50'}]}),
+    description: 'A string of an amount is expected to be a whole number',
+    error: [400, 'ExpectedValidAmountsWhenSendingToAddresses'],
+  },
+  {
+    args: makeArgs({
+      lnd: {default: {sendMany: (req, cbk) => cbk(req.AddrToAmount)}},
+      send_to: [{address: 'a', tokens: 1000000}, {address: 'b', tokens: '2'}],
+    }),
+    description: 'Amounts to send are sent unchanged',
+    error: [500, 'UnexpectedSendManyError', {err: {a: 1000000, b: '2'}}],
   },
   {
     args: makeArgs({wss: 'wss'}),
@@ -113,6 +143,13 @@ const tests = [
     args: makeArgs({}),
     description: 'Send coins',
     expected: makeExpected({}),
+  },
+  {
+    args: makeArgs({
+      send_to: [{address: 'a', tokens: 1000.5}, {address: 'b', tokens: '200'}],
+    }),
+    description: 'The total sent does not have fractions of tokens',
+    expected: makeExpected({tokens: 1200}),
   },
   {
     args: makeArgs({fee_tokens_per_vbyte: 1}),

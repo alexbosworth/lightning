@@ -182,6 +182,11 @@ const tests = [
     error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
   },
   {
+    args: makeArgs({fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A string of a fee rate is required to be a whole number',
+    error: [400, 'ExpectedValidFeeTokensPerVbyteToFundPsbt'],
+  },
+  {
     args: makeArgs({lnd: undefined}),
     description: 'An LND object is required',
     error: [400, 'ExpectedAuthenticatedLndToCreateFundedPsbt'],

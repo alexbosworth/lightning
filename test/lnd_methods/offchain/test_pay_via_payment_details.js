@@ -278,6 +278,16 @@ const tests = [
     error: [400, 'ExpectedTokenAmountToPayInPaymentDetails'],
   },
   {
+    args: makeArgs({mtokens: '1000.5000', tokens: undefined}),
+    description: 'A valid amount is required',
+    error: [400, 'ExpectedValidAmountToPay'],
+  },
+  {
+    args: makeArgs({max_fee: undefined, max_fee_mtokens: '1000.5000'}),
+    description: 'A valid max fee is required',
+    error: [400, 'ExpectedValidMaxFeeToPay'],
+  },
+  {
     args: makeArgs({}),
     description: 'A payment attempt times out',
     error: [503, 'PaymentAttemptsTimedOut'],

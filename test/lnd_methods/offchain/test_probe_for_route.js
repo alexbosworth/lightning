@@ -239,6 +239,15 @@ const tests = [
   },
   {
     args: {
+      destination,
+      lnd: makeLnd({sendToRouteV2: reachDestination}),
+      mtokens: '1000.5000',
+    },
+    description: 'A valid amount is required to probe for a route',
+    error: [400, 'ExpectedValidAmountToSubscribeToProbe'],
+  },
+  {
+    args: {
       destination: '00',
       lnd: makeLnd({sendToRouteV2: reachDestination}),
       tokens: 1,

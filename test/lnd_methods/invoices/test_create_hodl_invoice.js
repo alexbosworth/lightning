@@ -54,6 +54,16 @@ const makeUnexpectedLnd = () => ({
   },
 });
 
+// The value that is sent to LND is the error, to show it in the result
+const makeValueLnd = () => ({
+  default: {
+    newAddress: ({}, cbk) => cbk(null, {address: 'address'}),
+  },
+  invoices: {
+    addHoldInvoice: ({value_msat}, cbk) => cbk(value_msat),
+  },
+});
+
 const tests = [
   {
     args: makeArgs({lnd: undefined}),
@@ -69,6 +79,43 @@ const tests = [
     }),
     description: 'Tokens are validated before any address or invoice is made',
     error: [400, 'ExpectedIntegerTokensValueForHodlInvoice'],
+  },
+  {
+    args: makeArgs({
+      lnd: makeUnexpectedLnd(),
+      mtokens: '9223372036854775808',
+      tokens: undefined,
+    }),
+    description: 'Millitokens are expected to fit in the LND request',
+    error: [400, 'ExpectedValidAmountToCreateHodlInvoice'],
+  },
+  {
+    args: makeArgs({mtokens: undefined, tokens: 1e25}),
+    description: 'Tokens are expected to fit in the LND request',
+    error: [400, 'ExpectedValidAmountToCreateHodlInvoice'],
+  },
+  {
+    args: makeArgs({mtokens: undefined, tokens: -1}),
+    description: 'A negative amount is not a valid amount',
+    error: [400, 'ExpectedValidAmountToCreateHodlInvoice'],
+  },
+  {
+    args: makeArgs({mtokens: '1000.5000', tokens: undefined}),
+    description: 'Millitokens are expected to be a whole number',
+    error: [400, 'ExpectedValidAmountToCreateHodlInvoice'],
+  },
+  {
+    args: makeArgs({
+      lnd: makeValueLnd(),
+      mtokens: '9223372036854775807',
+      tokens: undefined,
+    }),
+    description: 'The largest amount that LND can get is sent to LND',
+    error: [
+      503,
+      'UnexpectedAddHodlInvoiceError',
+      {err: '9223372036854775807'},
+    ],
   },
   {
     args: makeArgs({routes: 'routes'}),

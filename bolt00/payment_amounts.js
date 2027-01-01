@@ -1,3 +1,6 @@
+const isAmount = require('./is_amount');
+const isAmountLimit = require('./is_amount_limit');
+
 const isString = n => typeof n === 'string';
 const {MAX_SAFE_INTEGER} = Number;
 const mtokPerTok = BigInt(1e3);
@@ -13,6 +16,7 @@ const mtokPerTok = BigInt(1e3);
   {
     [max_fee]: <Maximum Tokens Fee Number>
     [max_fee_mtokens]: <Maximum Millitokens Fee String>
+    [max_path_mtokens]: <Maximum Millitokens Per Path String>
     [mtokens]: <Millitokens String>
     [request]: <BOLT 11 Request String>
     [tokens]: <Tokens Number>
@@ -25,6 +29,7 @@ const mtokPerTok = BigInt(1e3);
   {
     [max_fee]: <Max Fee Tokens Number>
     [max_fee_mtokens]: <Max Fee Millitokens String>
+    [max_path_mtokens]: <Max Path Millitokens String>
     [mtokens]: <Millitokens String<
     [tokens]: <Tokens Number>
   }
@@ -39,6 +44,23 @@ module.exports = args => {
 
   if (args.max_fee_mtokens !== undefined && !isString(args.max_fee_mtokens)) {
     throw new Error('ExpectedMaxFeeMtokensValueAsString');
+  }
+
+  if (!isAmount(args.max_fee) || !isAmount(args.max_fee_mtokens)) {
+    throw new Error('ExpectedValidMaxFeeToPay');
+  }
+
+  if (!isAmountLimit(args.max_path_mtokens)) {
+    throw new Error('ExpectedValidMaxPathAmountToPay');
+  }
+
+  if (!isAmount(args.mtokens) || !isAmount(args.tokens)) {
+    throw new Error('ExpectedValidAmountToPay');
+  }
+
+  // LND turns tokens into mtokens, which would overflow for larger tokens
+  if (args.tokens > MAX_SAFE_INTEGER) {
+    throw new Error('ExpectedValidAmountToPay');
   }
 
   if (!args.request && !hasMtokens && !hasTokens) {
@@ -83,6 +105,7 @@ module.exports = args => {
   return {
     max_fee: amounts.max_fee,
     max_fee_mtokens: amounts.max_fee_mtokens,
+    max_path_mtokens: args.max_path_mtokens || undefined,
     mtokens: amounts.mtokens,
     tokens: amounts.tokens,
   };

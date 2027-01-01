@@ -1,4 +1,5 @@
 const asyncAuto = require('async/auto');
+const asyncify = require('async/asyncify');
 const {returnResult} = require('asyncjs-util');
 
 const finishedPayment = require('./finished_payment');
@@ -88,25 +89,34 @@ module.exports = (args, cbk) => {
         return cbk();
       },
 
+      // Subscribe to the payment
+      subscribe: ['validate', asyncify(({}) => {
+        try {
+          return subscribeToPayViaRequest({
+            confidence: args.confidence,
+            incoming_peer: args.incoming_peer,
+            lnd: args.lnd,
+            max_fee: args.max_fee,
+            max_fee_mtokens: args.max_fee_mtokens,
+            max_timeout_height: args.max_timeout_height,
+            max_path_mtokens: args.max_path_mtokens,
+            max_paths: args.max_paths,
+            messages: args.messages,
+            mtokens: args.mtokens,
+            outgoing_channel: args.outgoing_channel,
+            outgoing_channels: args.outgoing_channels,
+            pathfinding_timeout: args.pathfinding_timeout,
+            request: args.request,
+            tokens: args.tokens,
+          });
+        } catch (err) {
+          throw [400, err.message];
+        }
+      })],
+
       // Pay payment request
-      pay: ['validate', ({}, cbk) => {
-        const sub = subscribeToPayViaRequest({
-          confidence: args.confidence,
-          incoming_peer: args.incoming_peer,
-          lnd: args.lnd,
-          max_fee: args.max_fee,
-          max_fee_mtokens: args.max_fee_mtokens,
-          max_timeout_height: args.max_timeout_height,
-          max_path_mtokens: args.max_path_mtokens,
-          max_paths: args.max_paths,
-          messages: args.messages,
-          mtokens: args.mtokens,
-          outgoing_channel: args.outgoing_channel,
-          outgoing_channels: args.outgoing_channels,
-          pathfinding_timeout: args.pathfinding_timeout,
-          request: args.request,
-          tokens: args.tokens,
-        });
+      pay: ['subscribe', ({subscribe}, cbk) => {
+        const sub = subscribe;
 
         const finished = (err, res) => {
           if (!!err) {

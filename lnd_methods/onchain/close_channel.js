@@ -8,6 +8,7 @@ const {sizeOfTransaction} = require('@alexbosworth/blockchain');
 const {addPeer} = require('./../peers');
 const {getChannel} = require('./../info');
 const {getPendingChannels} = require('./../offchain');
+const {isChainFeeRate} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const closeUpdateVout = 0;
@@ -102,6 +103,14 @@ module.exports = (args, cbk) => {
 
         if (!!args.is_force_close && args.tokens_per_vbyte !== undefined) {
           return cbk([400, 'UnexpectedFeeSettingForForceCloseChannel']);
+        }
+
+        if (!isChainFeeRate(args.max_tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidMaxTokensPerVbyteForChannelClose']);
+        }
+
+        if (!isChainFeeRate(args.tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidTokensPerVbyteForChannelClose']);
         }
 
         return cbk();

@@ -109,9 +109,13 @@ variables set:
     off-chain invoice that will not automatically accept payment.
 - [createInvoice](https://github.com/alexbosworth/ln-service#createinvoice): Make a new off-chain
     invoice.
+- [createOffer](https://github.com/alexbosworth/ln-service#createoffer): Make a new BOLT 12 offer
+    that can be paid multiple times.
 - [createSeed](https://github.com/alexbosworth/ln-service#createseed): Generate a random wallet
     HD seed.
 - [createWallet](https://github.com/alexbosworth/ln-service#createwallet): Make a new wallet.
+- [decodeOffer](https://github.com/alexbosworth/ln-service#decodeoffer): Get parsed details for
+    a BOLT 12 offer.
 - [decodePaymentRequest](https://github.com/alexbosworth/ln-service#decodepaymentrequest):
     Get parsed details for a payment request.
 - [deleteChainTransaction](https://github.com/alexbosworth/ln-service#deletechaintransaction)
@@ -130,10 +134,14 @@ variables set:
     Calculate a shared secret to enable symmetric encryption of data to another node.
 - [disableChannel](https://github.com/alexbosworth/ln-service#disablechannel): Signal disabled
     forwarding to a peer
+- [disableOffer](https://github.com/alexbosworth/ln-service#disableoffer): Stop a BOLT 12 offer
+    from being paid.
 - [disconnectWatchtower](https://github.com/alexbosworth/ln-service#disconnectwatchtower):
     Remove a connected watchtower
 - [enableChannel](https://github.com/alexbosworth/ln-service#enablechannel): Signal forwarding
     enabled towards a peer.
+- [enableOffer](https://github.com/alexbosworth/ln-service#enableoffer): Let a disabled BOLT 12
+    offer be paid again.
 - [endGroupSigningSession](https://github.com/alexbosworth/ln-service#endgroupsigningsession):
     End a MuSig2 signing session
 - [fundPendingChannels](https://github.com/alexbosworth/ln-service#fundpendingchannels):
@@ -211,6 +219,7 @@ variables set:
     graph statistics.
 - [getNode](https://github.com/alexbosworth/ln-service#getnode): Retrieve graph details for a
     node and optionally list its channels.
+- [getOffers](https://github.com/alexbosworth/ln-service#getoffers): Get created BOLT 12 offers.
 - [getPathfindingSettings](https://github.com/alexbosworth/ln-service#getpathfindingsettings):
     List out configuration options set for routing.
 - [getPayment](https://github.com/alexbosworth/ln-service#getpayment): Lookup details about a

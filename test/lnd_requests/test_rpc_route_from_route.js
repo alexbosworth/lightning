@@ -16,6 +16,16 @@ const tests = [
     error: 'ExpectedTokensNumberToMapRouteToRpcRoute',
   },
   {
+    args: {fee: 1, mtokens: '1000.5000', tokens: 1},
+    description: 'A valid route amount is expected',
+    error: 'ExpectedValidAmountToMapRouteToRpcRoute',
+  },
+  {
+    args: {fee: 1, mtokens: '1000', tokens: 1, total_mtokens: '1000.5000'},
+    description: 'A valid total amount is expected',
+    error: 'ExpectedValidTotalAmountToMapRouteToRpcRoute',
+  },
+  {
     args: {
       fee: 1,
       fee_mtokens: '1000',

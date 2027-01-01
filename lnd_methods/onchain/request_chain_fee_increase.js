@@ -1,6 +1,7 @@
 const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
+const {isChainFeeRate} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const defaultConfirmations = 6;
@@ -34,6 +35,10 @@ module.exports = (args, cbk) => {
       validate: cbk => {
         if (!!args.fee_tokens_per_vbyte && !!args.target_confirmations) {
           return cbk([400, 'ExpectedEitherFeeRateOrTargetNotBothToBumpFee']);
+        }
+
+        if (!isChainFeeRate(args.fee_tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidFeeRateToRequestChainFeeIncrease']);
         }
 
         if (!isLnd({method, type, lnd: args.lnd})) {

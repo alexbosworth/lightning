@@ -2,10 +2,12 @@ const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
 const {getPublicKey} = require('./../address');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const family = 0;
 const hexAsBuffer = hex => Buffer.from(hex, 'hex');
+const isTokens = n => isAmount(String(n));
 const maxCooperativeCloseDelay = 5e4;
 const method = 'openChannel';
 const type = 'default';
@@ -46,6 +48,17 @@ module.exports = (args, cbk) => {
       validate: cbk => {
         if (!args.capacity) {
           return cbk([400, 'ExpectedCapacityTokensToProposeChannelOpen']);
+        }
+
+        // Tokens are sent as a string, where a fraction becomes another amount
+        if (!isTokens(args.capacity)) {
+          return cbk([400, 'ExpectedWholeNumberCapacityToProposeChanOpen']);
+        }
+
+        const give = args.give_tokens;
+
+        if (!isAmount(give) || (!!give && !isTokens(give))) {
+          return cbk([400, 'ExpectedWholeNumberGiveTokensToProposeChanOpen']);
         }
 
         if (!args.id) {

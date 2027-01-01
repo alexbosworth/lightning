@@ -5,6 +5,7 @@ const test = require('node:test');
 const {fundPsbt} = require('./../../../lnd_methods');
 
 const psbt = '70736274ff01009a020000000258e87a21b56daf0c23be8e7070456c336f7cbaa5c8757924f545887bb2abdd750000000000ffffffff838d0427d0ec650a68aa46bb0b098aea4422c071b2ca78352a077959d07cea1d0100000000ffffffff0270aaf00800000000160014d85c2b71d0060b09c9886aeb815e50991dda124d00e1f5050000000016001400aea9a2e5f0f876a588df5546e8742d1d87008f000000000000000000';
+const txId = Buffer.alloc(32).toString('hex');
 const unsupported = {details: 'unknown method for service walletrpc.WalletKit'};
 
 const makeLnd = overrides => {
@@ -98,6 +99,23 @@ const tests = [
     error: [400, 'ExpectedAuthenticatedLndToFundPsbt'],
   },
   {
+    args: makeArgs({inputs: []}),
+    description: 'Inputs to spend are expected when they are specified',
+    error: [400, 'ExpectedInputsToSpendToFundPsbt'],
+  },
+  {
+    args: makeArgs({inputs: false}),
+    description: 'Inputs are expected in an array',
+    error: [400, 'ExpectedArrayOfInputsToFundPsbt'],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: 4294967296}],
+    }),
+    description: 'Inputs are expected to be valid outpoints',
+    error: [400, 'ExpectedValidOutpointsOfInputsToFundPsbt'],
+  },
+  {
     args: makeArgs({outputs: undefined}),
     description: 'An output or PSBT is required',
     error: [400, 'ExpectedEitherOutputsOrPsbtToFundPsbt'],
@@ -113,6 +131,48 @@ const tests = [
     error: [400, 'ExpectedOnlyOutputsOrPsbtToFundPsbt'],
   },
   {
+    args: makeArgs({
+      outputs: [{address: 'a', tokens: 1000}, {address: 'a', tokens: 2000}],
+    }),
+    description: 'An address is expected to only be in the outputs once',
+    error: [400, 'UnexpectedDuplicateAddressToFundPsbt'],
+  },
+  {
+    args: makeArgs({outputs: [{address: 'address', tokens: 1000000.5}]}),
+    description: 'Output amounts are expected to be whole numbers',
+    error: [400, 'ExpectedWholeNumberAmountsToFundPsbt'],
+  },
+  {
+    args: makeArgs({
+      lnd: {wallet: {fundPsbt: (req, cbk) => cbk(req.raw.outputs)}},
+      outputs: [{address: 'a', tokens: 1000000}, {address: 'b', tokens: '2'}],
+    }),
+    description: 'Output amounts are sent unchanged',
+    error: [
+      503,
+      'UnexpectedErrorFundingTransaction',
+      {err: {a: '1000000', b: '2'}},
+    ],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: 0}],
+      outputs: undefined,
+      psbt: '00',
+    }),
+    description: 'Cannot specify both a psbt and raw inputs',
+    error: [400, 'ExpectedOnlyInputsOrPsbtToFundPsbt'],
+  },
+  {
+    args: makeArgs({
+      lnd: {wallet: {fundPsbt: ({psbt}, cbk) => cbk(psbt.toString('hex'))}},
+      outputs: undefined,
+      psbt: '00',
+    }),
+    description: 'A psbt can be specified without raw inputs',
+    error: [503, 'UnexpectedErrorFundingTransaction', {err: '00'}],
+  },
+  {
     args: makeArgs({fee_mtokens_per_vbyte: 1, fee_tokens_per_vbyte: 1}),
     description: 'Only one of fee mtokens and fee tokens can be set',
     error: [400, 'ExpectedEitherFeeMtokensOrTokensPerVbyteNotBoth'],
@@ -121,6 +181,11 @@ const tests = [
     args: makeArgs({fee_mtokens_per_vbyte: 1.5}),
     description: 'Fee mtokens are expected to be a positive integer',
     error: [400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A string of a fee rate is expected to be a whole number',
+    error: [400, 'ExpectedValidFeeTokensPerVbyteToFundPsbt'],
   },
   {
     args: makeArgs({

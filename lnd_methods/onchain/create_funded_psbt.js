@@ -7,6 +7,7 @@ const {returnResult} = require('asyncjs-util');
 const {unsignedTxFromPsbt} = require('@alexbosworth/blockchain');
 
 const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const asOutpoint = n => `${n.transaction_id}:${n.transaction_vout}`;
@@ -146,6 +147,10 @@ module.exports = (args, cbk) => {
 
         if (feeMtokens !== undefined && !isFeeMtokens(feeMtokens)) {
           return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt']);
+        }
+
+        if (!isAmount(feeTokens)) {
+          return cbk([400, 'ExpectedValidFeeTokensPerVbyteToFundPsbt']);
         }
 
         if (!isLnd({method, type, lnd: args.lnd})) {

@@ -7,6 +7,7 @@ const asyncWhilst = require('async/whilst');
 const {emitSubscriptionEvent} = require('./../../grpc');
 const {getRouteToDestination} = require('./../info');
 const {getIdentity} = require('./../info');
+const {isAmount} = require('./../../bolt00');
 const isBlindedPath = require('./is_blinded_path');
 const {isLnd} = require('./../../lnd_requests');
 const {mtokensAmount} = require('./../../bolt00');
@@ -251,6 +252,18 @@ module.exports = args => {
 
   if (maxFee.mtokens !== undefined && !isMtokens(maxFee.mtokens)) {
     throw new Error('ExpectedMaxFeeMillitokensToProbeToBlindedPaths');
+  }
+
+  if (!isAmount(mtokens)) {
+    throw new Error('ExpectedValidAmountToSubscribeToProbe');
+  }
+
+  if (!isAmount(args.max_fee_mtokens)) {
+    throw new Error('ExpectedValidMaxFeeToSubscribeToProbe');
+  }
+
+  if (!isAmount(args.total_mtokens)) {
+    throw new Error('ExpectedValidTotalAmountToSubscribeToProbe');
   }
 
   // Probing to a destination looks for a route directly to the destination

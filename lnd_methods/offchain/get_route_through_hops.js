@@ -3,6 +3,7 @@ const asyncify = require('async/asyncify');
 const {chanNumber} = require('bolt07');
 const {returnResult} = require('asyncjs-util');
 
+const {isAmount} = require('./../../bolt00');
 const {routesFromQueryRoutes} = require('../../lnd_responses');
 
 const defaultFinalCltvDelta = 144;
@@ -84,16 +85,34 @@ module.exports = (args, cbk) => {
         return cbk();
       },
 
+      // Determine the amount to send
+      mtokens: ['validate', asyncify(({}) => {
+        try {
+          const mtokens = !args.tokens ? undefined : tokAsMtok(args.tokens);
+
+          return mtokens || args.mtokens || defaultMtokens;
+        } catch (err) {
+          throw [400, 'ExpectedValidAmountToGetRouteThroughHops'];
+        }
+      })],
+
+      // Check the amount to send
+      checkAmount: ['mtokens', ({mtokens}, cbk) => {
+        if (!isAmount(mtokens)) {
+          return cbk([400, 'ExpectedValidAmountToGetRouteThroughHops']);
+        }
+
+        return cbk();
+      }],
+
       // Get the route
-      getRoute: ['validate', ({}, cbk) => {
+      getRoute: ['checkAmount', 'mtokens', ({mtokens}, cbk) => {
         const channel = args.outgoing_channel;
 
         const outgoingId = !channel ? undefined : chanNumber({channel}).number;
 
-        const mtokenTokens = !args.tokens ? undefined : tokAsMtok(args.tokens);
-
         return args.lnd.router.buildRoute({
-          amt_msat: mtokenTokens || args.mtokens || defaultMtokens,
+          amt_msat: mtokens,
           final_cltv_delta: args.cltv_delta || defaultFinalCltvDelta,
           hop_pubkeys: args.public_keys.map(n => Buffer.from(n, 'hex')),
           outgoing_chan_id: outgoingId,

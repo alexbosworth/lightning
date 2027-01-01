@@ -5,6 +5,8 @@ const test = require('node:test');
 
 const {openChannel} = require('./../../../lnd_methods');
 
+const txId = Buffer.alloc(32).toString('hex');
+
 const makeLnd = ({err, data}) => {
   const lnd = {
     requests: [],
@@ -128,6 +130,58 @@ const tests = [
     args: makeArgs({partner_public_key: undefined}),
     description: 'A public key is required',
     error: [400, 'ExpectedPartnerPublicKeyForChannelOpen'],
+  },
+  {
+    args: makeArgs({local_tokens: '1000000.50'}),
+    description: 'A valid channel capacity is required',
+    error: [400, 'ExpectedValidTokensForChannelOpen'],
+  },
+  {
+    args: makeArgs({give_tokens: '1000.5000'}),
+    description: 'A valid gift amount is required',
+    error: [400, 'ExpectedValidTokensForChannelOpen'],
+  },
+  {
+    args: makeArgs({base_fee_mtokens: '1000.5000'}),
+    description: 'A valid base fee is required',
+    error: [400, 'ExpectedValidBaseFeeForChannelOpen'],
+  },
+  {
+    args: makeArgs({chain_fee_tokens_per_vbyte: 0.5}),
+    description: 'A fee rate below one is not supported',
+    error: [400, 'ExpectedValidChainFeeRateForChannelOpen'],
+  },
+  {
+    args: makeArgs({chain_fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A valid chain fee rate is required',
+    error: [400, 'ExpectedValidChainFeeRateForChannelOpen'],
+  },
+  {
+    args: makeArgs({fee_rate: '250.12345678'}),
+    description: 'A valid fee rate is required',
+    error: [400, 'ExpectedValidFeeRateForChannelOpen'],
+  },
+  {
+    args: makeArgs({min_htlc_mtokens: '1000.5000'}),
+    description: 'A valid minimum HTLC size is required',
+    error: [400, 'ExpectedValidMinHtlcForChannelOpen'],
+  },
+  {
+    args: makeArgs({inputs: false}),
+    description: 'False inputs are not an array',
+    error: [400, 'ExpectedArrayOfTransactionOutpointsAsInputs'],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: 4294967296}],
+    }),
+    description: 'Inputs are expected to be valid outpoints',
+    error: [400, 'ExpectedValidOutpointsAsInputsForChannelOpen'],
+  },
+  {
+    args: makeArgs({inputs: []}),
+    description: 'Inputs to spend are expected when they are specified',
+    error: [400, 'ExpectedInputsToSpendForChannelOpen'],
   },
   {
     args: makeArgs({inputs: 'inputs'}),

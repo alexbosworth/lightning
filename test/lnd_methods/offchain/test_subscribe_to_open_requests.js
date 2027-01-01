@@ -69,7 +69,7 @@ const writes = [
   {
     accept: true,
     csv_delay: 1,
-    in_flight_max_msat: '1',
+    in_flight_max_msat: '18446744073709551615',
     max_htlc_count: 1,
     min_accept_depth: 1,
     min_htlc_in: '1',
@@ -88,6 +88,11 @@ const defaultStream = [
   ['error', cancelled],
 ];
 
+// Handle a received request by only accepting it with specific arguments
+const acceptWith = args => {
+  return {[channelRequest]: ({accept}) => accept(args)};
+};
+
 // Accept and reject a received request in every way, leaving its details
 const handleRequest = ({accept, reject, ...request}) => {
   accept();
@@ -100,7 +105,7 @@ const handleRequest = ({accept, reject, ...request}) => {
     min_confirmations: 1,
     remote_csv: 1,
     remote_max_htlcs: 1,
-    remote_max_pending_mtokens: '1',
+    remote_max_pending_mtokens: '18446744073709551615',
     remote_min_htlc_mtokens: '1',
     remote_reserve: 1,
   });
@@ -144,6 +149,45 @@ const tests = [
   },
   {
     args: {},
+    description: 'A valid maximum pending amount is expected to accept',
+    expected: {
+      events: [{
+        event: 'error',
+        data: [503, 'ExpectedValidMaxPendingAmountToAcceptRequest'],
+      }],
+      writes: [],
+    },
+    handling: acceptWith({remote_max_pending_mtokens: '1000.5000'}),
+    stream: [['data', rpcRequest]],
+  },
+  {
+    args: {},
+    description: 'A valid minimum HTLC amount is expected to accept',
+    expected: {
+      events: [{
+        event: 'error',
+        data: [503, 'ExpectedValidMinHtlcAmountToAcceptRequest'],
+      }],
+      writes: [],
+    },
+    handling: acceptWith({remote_min_htlc_mtokens: '1000.5000'}),
+    stream: [['data', rpcRequest]],
+  },
+  {
+    args: {},
+    description: 'A valid remote reserve is expected to accept',
+    expected: {
+      events: [{
+        event: 'error',
+        data: [503, 'ExpectedValidRemoteReserveToAcceptRequest'],
+      }],
+      writes: [],
+    },
+    handling: acceptWith({remote_reserve: '1000000.50'}),
+    stream: [['data', rpcRequest]],
+  },
+  {
+    args: {},
     description: 'Stream errors are ignored without an error listener',
     expected: {events: [], writes: []},
     listening: [channelRequest],
@@ -181,7 +225,7 @@ tests.forEach(({args, description, error, expected, ...scenario}) => {
     const got = await subscriptionEvents({
       ...scenario,
       events: [channelRequest, 'end', 'error'],
-      handling: {[channelRequest]: handleRequest},
+      handling: scenario.handling || {[channelRequest]: handleRequest},
       stream: scenario.stream || defaultStream,
       subscribe: stream => {
         stream.write = write => written.push(write);

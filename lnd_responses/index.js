@@ -8,6 +8,7 @@ const forwardFromHtlcEvent = require('./forward_from_htlc_event');
 const htlcAsPayment = require('./htlc_as_payment');
 const infoAsWalletInfo = require('./info_as_wallet_info');
 const nodeInfoAsNode = require('./node_info_as_node');
+const offerDetails = require('./offer_details');
 const paymentFailure = require('./payment_failure');
 const paymentRequestDetails = require('./payment_request_details');
 const pendingAsPendingChannels = require('./pending_as_pending_channels');
@@ -18,6 +19,7 @@ const routesFromQueryRoutes = require('./routes_from_query_routes');
 const routingFailureFromHtlc = require('./routing_failure_from_htlc');
 const rpcAddressesAsAddresses = require('./rpc_addresses_as_addresses');
 const rpcAttemptHtlcAsAttempt = require('./rpc_attempt_htlc_as_attempt');
+const rpcBlindedPathAsPath = require('./rpc_blinded_path_as_path');
 const rpcChannelAsChannel = require('./rpc_channel_as_channel');
 const rpcChannelClosedAsClosed = require('./rpc_channel_closed_as_closed');
 const rpcChannelUpdateAsUpdate = require('./rpc_channel_update_as_update');
@@ -32,6 +34,7 @@ const rpcHopAsHop = require('./rpc_hop_as_hop');
 const rpcInvoiceAsInvoice = require('./rpc_invoice_as_invoice');
 const rpcNetworkAsNetworkInfo = require('./rpc_network_as_network_info');
 const rpcNodeAsNode = require('./rpc_node_as_node');
+const rpcOfferAsOffer = require('./rpc_offer_as_offer');
 const rpcOnionMessageAsMessage = require('./rpc_onion_message_as_message');
 const rpcOutpointAsUpdate = require('./rpc_outpoint_as_update');
 const rpcPaymentAsPayment = require('./rpc_payment_as_payment');
@@ -57,6 +60,7 @@ module.exports = {
   htlcAsPayment,
   infoAsWalletInfo,
   nodeInfoAsNode,
+  offerDetails,
   paymentFailure,
   paymentRequestDetails,
   pendingAsPendingChannels,
@@ -67,6 +71,7 @@ module.exports = {
   routingFailureFromHtlc,
   rpcAddressesAsAddresses,
   rpcAttemptHtlcAsAttempt,
+  rpcBlindedPathAsPath,
   rpcChannelAsChannel,
   rpcChannelClosedAsClosed,
   rpcChannelUpdateAsUpdate,
@@ -81,6 +86,7 @@ module.exports = {
   rpcInvoiceAsInvoice,
   rpcNetworkAsNetworkInfo,
   rpcNodeAsNode,
+  rpcOfferAsOffer,
   rpcOnionMessageAsMessage,
   rpcOutpointAsUpdate,
   rpcPaymentAsPayment,

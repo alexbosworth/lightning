@@ -261,6 +261,15 @@ module.exports = args => {
     }
   }
 
+  const amounts = paymentAmounts({
+    max_fee: args.max_fee,
+    max_fee_mtokens: args.max_fee_mtokens,
+    max_path_mtokens: args.max_path_mtokens,
+    mtokens: args.mtokens,
+    request: args.request,
+    tokens: args.tokens,
+  });
+
   const channel = !!args.outgoing_channel ? args.outgoing_channel : null;
   const emitter = new EventEmitter();
   const features = !args.features ? undefined : args.features.map(n => n.bit);
@@ -390,14 +399,6 @@ module.exports = args => {
       'outgoingChannelIds',
       ({maxCltvDelta, outgoingChannelIds}, cbk) =>
     {
-      const amounts = paymentAmounts({
-        max_fee: args.max_fee,
-        max_fee_mtokens: args.max_fee_mtokens,
-        mtokens: args.mtokens,
-        request: args.request,
-        tokens: args.tokens,
-      });
-
       const destTlv = messages.reduce((tlv, n) => {
         tlv[n.type] = Buffer.from(n.value, 'hex');
 
@@ -419,7 +420,7 @@ module.exports = args => {
         final_cltv_delta: !args.request ? finalCltv : undefined,
         last_hop_pubkey: hexToBuf(args.incoming_peer),
         max_parts: args.max_paths || defaultMaxPaths,
-        max_shard_size_msat: args.max_path_mtokens || undefined,
+        max_shard_size_msat: amounts.max_path_mtokens,
         no_inflight_updates: false,
         outgoing_chan_ids: outgoingChannelIds,
         payment_addr: !!args.payment ? hexToBuf(args.payment) : undefined,

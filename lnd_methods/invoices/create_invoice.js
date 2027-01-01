@@ -5,6 +5,7 @@ const {returnResult} = require('asyncjs-util');
 
 const {createChainAddress} = require('./../address');
 const getInvoice = require('./get_invoice');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 const {mtokensAmount} = require('./../../bolt00');
 const {routeHintFromRoute} = require('./../../lnd_requests');
@@ -95,7 +96,7 @@ module.exports = (args, cbk) => {
       },
 
       // Add address for the fallback address
-      addAddress: ['mtokens', ({}, cbk) => {
+      addAddress: ['checkAmount', ({}, cbk) => {
         // Exit early when no fallback address is needed
         if (!args.is_fallback_included) {
           return cbk();
@@ -139,9 +140,19 @@ module.exports = (args, cbk) => {
         }
       })],
 
+      // Check the value of the invoice
+      checkAmount: ['mtokens', ({mtokens}, cbk) => {
+        if (!isAmount(mtokens)) {
+          return cbk([400, 'ExpectedValidAmountToCreateInvoice']);
+        }
+
+        return cbk();
+      }],
+
       // Add invoice
       addInvoice: [
         'addAddress',
+        'checkAmount',
         'hints',
         'mtokens',
         'preimage',

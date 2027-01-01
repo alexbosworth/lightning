@@ -174,6 +174,21 @@ const tests = [
     error: [400, 'ExpectedEqualValuesForTokensAndMtokens'],
   },
   {
+    args: makeArgs({mtokens: '1000.5000'}),
+    description: 'A valid amount is required',
+    error: [400, 'ExpectedValidAmountToGetRouteToDestination'],
+  },
+  {
+    args: makeArgs({tokens: 1e25}),
+    description: 'The amount is expected to fit in the LND request',
+    error: [400, 'ExpectedValidAmountToGetRouteToDestination'],
+  },
+  {
+    args: makeArgs({max_fee_mtokens: '1000.5000'}),
+    description: 'A valid max fee is required',
+    error: [400, 'ExpectedValidMaxFeeToGetRouteToDestination'],
+  },
+  {
     args: makeArgs({lnd: makeLnd({err: {details: 'target not found'}})}),
     description: 'Target not found error is returned',
     error: [503, 'TargetNotFoundError'],

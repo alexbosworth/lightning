@@ -2,6 +2,8 @@ const EventEmitter = require('events');
 
 const {channelAcceptAsOpenRequest} = require('./../../lnd_responses');
 const {emitSubscriptionEvent} = require('./../../grpc');
+const {isAmount} = require('./../../bolt00');
+const {isAmountLimit} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const channelRequestEvent = 'channel_request';
@@ -95,6 +97,18 @@ module.exports = ({lnd}) => {
         accept: (params) => {
           if (!params) {
             return sub.write({accept: true, pending_chan_id: id});
+          }
+
+          if (!isAmountLimit(params.remote_max_pending_mtokens)) {
+            throw new Error('ExpectedValidMaxPendingAmountToAcceptRequest');
+          }
+
+          if (!isAmount(params.remote_min_htlc_mtokens)) {
+            throw new Error('ExpectedValidMinHtlcAmountToAcceptRequest');
+          }
+
+          if (!isAmount(params.remote_reserve)) {
+            throw new Error('ExpectedValidRemoteReserveToAcceptRequest');
           }
 
           return sub.write({

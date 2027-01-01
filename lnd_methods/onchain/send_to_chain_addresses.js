@@ -1,9 +1,13 @@
 const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
+const {isAmount} = require('./../../bolt00');
+const {isChainFeeRate} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
 
 const defaultConfTarget = 6;
+const {floor} = Math;
+const hasDuplicates = arr => new Set(arr).size !== arr.length;
 const initialConfirmationCount = 0;
 const {isArray} = Array;
 const method = 'sendMany';
@@ -11,6 +15,7 @@ const OPEN = 1;
 const unconfirmedConfCount = 0;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
 const {stringify} = JSON;
+const sumOf = arr => arr.reduce((sum, n) => sum + n, Number());
 const type = 'default';
 
 /** Send tokens to multiple destinations in a blockchain transaction.
@@ -52,6 +57,10 @@ module.exports = (args, cbk) => {
     return asyncAuto({
       // Check arguments
       validate: cbk => {
+        if (!isChainFeeRate(args.fee_tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidFeeRateWhenSendingToAddresses']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedLndToSendToChainAddresses']);
         }
@@ -62,6 +71,15 @@ module.exports = (args, cbk) => {
 
         if (args.send_to.find(({address, tokens}) => !address || !tokens)) {
           return cbk([400, 'ExpectedAddrsAndTokensWhenSendingToAddresses']);
+        }
+
+        // Outputs are sent as a map, which only has one amount for an address
+        if (hasDuplicates(args.send_to.map(({address}) => address))) {
+          return cbk([400, 'UnexpectedDuplicateAddrWhenSendingToAddresses']);
+        }
+
+        if (!args.send_to.every(({tokens}) => isAmount(tokens))) {
+          return cbk([400, 'ExpectedValidAmountsWhenSendingToAddresses']);
         }
 
         if (!!args.wss && !isArray(args.wss)) {
@@ -119,7 +137,8 @@ module.exports = (args, cbk) => {
             id: res.txid,
             is_confirmed: false,
             is_outgoing: true,
-            tokens: args.send_to.reduce((sum, n) => sum + n.tokens, Number()),
+            // LND is not sent the fraction of an amount
+            tokens: sumOf(args.send_to.map(({tokens}) => floor(tokens))),
           };
 
           if (!!args.wss) {

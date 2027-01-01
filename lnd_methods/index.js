@@ -12,8 +12,10 @@ const {createChainAddress} = require('./address');
 const {createFundedPsbt} = require('./onchain');
 const {createHodlInvoice} = require('./invoices');
 const {createInvoice} = require('./invoices');
+const {createOffer} = require('./invoices');
 const {createSeed} = require('./unauthenticated');
 const {createWallet} = require('./unauthenticated');
+const {decodeOffer} = require('./invoices');
 const {decodePaymentRequest} = require('./offchain');
 const {deleteChainTransaction} = require('./onchain');
 const {deleteFailedPayAttempts} = require('./offchain');
@@ -24,8 +26,10 @@ const {deletePayments} = require('./offchain');
 const {deletePendingChannel} = require('./offchain');
 const {diffieHellmanComputeSecret} = require('./signer');
 const {disableChannel} = require('./offchain');
+const {disableOffer} = require('./invoices');
 const {disconnectWatchtower} = require('./offchain');
 const {enableChannel} = require('./offchain');
+const {enableOffer} = require('./invoices');
 const {endGroupSigningSession} = require('./signer');
 const {fundPendingChannels} = require('./onchain');
 const {fundPsbt} = require('./onchain');
@@ -65,6 +69,7 @@ const {getNetworkCentrality} = require('./info');
 const {getNetworkGraph} = require('./info');
 const {getNetworkInfo} = require('./info');
 const {getNode} = require('./info');
+const {getOffers} = require('./invoices');
 const {getPathfindingSettings} = require('./offchain');
 const {getPayment} = require('./offchain');
 const {getPayments} = require('./offchain');
@@ -175,8 +180,10 @@ module.exports = {
   createFundedPsbt,
   createHodlInvoice,
   createInvoice,
+  createOffer,
   createSeed,
   createWallet,
+  decodeOffer,
   decodePaymentRequest,
   deleteChainTransaction,
   deleteFailedPayAttempts,
@@ -187,8 +194,10 @@ module.exports = {
   deletePendingChannel,
   diffieHellmanComputeSecret,
   disableChannel,
+  disableOffer,
   disconnectWatchtower,
   enableChannel,
+  enableOffer,
   endGroupSigningSession,
   fundPendingChannels,
   fundPsbt,
@@ -228,6 +237,7 @@ module.exports = {
   getNetworkGraph,
   getNetworkInfo,
   getNode,
+  getOffers,
   getPathfindingSettings,
   getPayment,
   getPayments,

@@ -1,4 +1,5 @@
 const asyncAuto = require('async/auto');
+const asyncify = require('async/asyncify');
 const {returnResult} = require('asyncjs-util');
 
 const subscribeToPayViaDetails = require('./subscribe_to_pay_via_details');
@@ -56,25 +57,35 @@ module.exports = (args, cbk) => {
         return cbk();
       },
 
-      // Attempt payment
-      probe: ['validate', ({}, cbk) => {
+      // Subscribe to the payment attempt
+      subscribe: ['validate', asyncify(({}) => {
         const isDefaultTokens = !args.tokens && !args.mtokens;
 
-        const sub = subscribeToPayViaDetails({
-          cltv_delta: args.cltv_delta,
-          confidence: args.confidence,
-          destination: args.destination,
-          lnd: args.lnd,
-          max_fee: args.max_fee,
-          max_fee_mtokens: args.max_fee_mtokens,
-          max_timeout_height: args.max_timeout_height,
-          mtokens: isDefaultTokens ? defaultMillitokens : args.mtokens,
-          outgoing_channel: args.outgoing_channel,
-          outgoing_channels: args.outgoing_channels,
-          pathfinding_timeout: args.pathfinding_timeout,
-          routes: args.routes,
-          tokens: isDefaultTokens ? defaultTokens : args.tokens,
-        });
+        try {
+          return subscribeToPayViaDetails({
+            cltv_delta: args.cltv_delta,
+            confidence: args.confidence,
+            destination: args.destination,
+            incoming_peer: args.incoming_peer,
+            lnd: args.lnd,
+            max_fee: args.max_fee,
+            max_fee_mtokens: args.max_fee_mtokens,
+            max_timeout_height: args.max_timeout_height,
+            mtokens: isDefaultTokens ? defaultMillitokens : args.mtokens,
+            outgoing_channel: args.outgoing_channel,
+            outgoing_channels: args.outgoing_channels,
+            pathfinding_timeout: args.pathfinding_timeout,
+            routes: args.routes,
+            tokens: isDefaultTokens ? defaultTokens : args.tokens,
+          });
+        } catch (err) {
+          throw [400, err.message];
+        }
+      })],
+
+      // Attempt payment
+      probe: ['subscribe', ({subscribe}, cbk) => {
+        const sub = subscribe;
 
         const finished = (err, res) => {
           sub.removeAllListeners();

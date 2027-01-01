@@ -10,6 +10,7 @@ const {destinationCustomRecords} = require('./../../lnd_requests');
 const {getHeight} = require('./../generic');
 const {ignoreAsIgnoredNodes} = require('./../../lnd_requests');
 const {ignoreAsIgnoredPairs} = require('./../../lnd_requests');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 const {mtokensAmount} = require('./../../bolt00');
 const {outgoingChannelIds} = require('./../../lnd_requests');
@@ -229,6 +230,23 @@ module.exports = (args, cbk) => {
         return cbk(null, hints);
       }],
 
+      // Check the amounts of the query
+      checkAmounts: [
+        'amountMillitokens',
+        'feeLimitMillitokens',
+        ({amountMillitokens, feeLimitMillitokens}, cbk) =>
+      {
+        if (!isAmount(amountMillitokens)) {
+          return cbk([400, 'ExpectedValidAmountToGetRouteToDestination']);
+        }
+
+        if (!isAmount(feeLimitMillitokens)) {
+          return cbk([400, 'ExpectedValidMaxFeeToGetRouteToDestination']);
+        }
+
+        return cbk();
+      }],
+
       // Derive the CLTV limit
       cltvLimit: ['getHeight', ({getHeight}, cbk) => {
         // Exit early when there is no wallet info
@@ -244,6 +262,7 @@ module.exports = (args, cbk) => {
       // Execute find route query
       query: [
         'amountMillitokens',
+        'checkAmounts',
         'cltvLimit',
         'destinationCustomRecords',
         'destinationFeatures',

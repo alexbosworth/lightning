@@ -5,12 +5,15 @@ const {returnResult} = require('asyncjs-util');
 const {unsignedTxFromPsbt} = require('@alexbosworth/blockchain');
 
 const {feeRateAsTokensPerKw} = require('./../../lnd_requests');
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
+const {isOutpoint} = require('./../../lnd_requests');
 
 const asOutpoint = n => `${n.transaction_id}:${n.transaction_vout}`;
 const defaultChangeType = () => 'CHANGE_ADDRESS_TYPE_P2TR';
 const defaultConfirmationTarget = 6;
 const expirationAsDate = epoch => new Date(Number(epoch) * 1e3).toISOString();
+const hasDuplicates = arr => new Set(arr).size !== arr.length;
 const hexFromBuffer = buffer => buffer.toString('hex');
 const {isArray} = Array;
 const {isBuffer} = Buffer;
@@ -20,6 +23,7 @@ const isFractional = n => isFinite(n) && !isInteger(n);
 const {isInteger} = Number;
 const isKnownChangeFormat = format => !format || format === 'p2tr';
 const {isSafeInteger} = Number;
+const isTokens = n => isAmount(String(n));
 const method = 'fundPsbt';
 const notSupported = /unknown.*walletrpc.WalletKit/;
 const strategy = type => !type ? undefined : `STRATEGY_${type.toUpperCase()}`;
@@ -107,6 +111,23 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedPositiveFeeMtokensPerVbyteToFundPsbt']);
         }
 
+        if (!isAmount(feeTokens)) {
+          return cbk([400, 'ExpectedValidFeeTokensPerVbyteToFundPsbt']);
+        }
+
+        if (args.inputs !== undefined && !isArray(args.inputs)) {
+          return cbk([400, 'ExpectedArrayOfInputsToFundPsbt']);
+        }
+
+        // LND picks the inputs itself only when inputs are left out
+        if (!!args.inputs && !args.inputs.length) {
+          return cbk([400, 'ExpectedInputsToSpendToFundPsbt']);
+        }
+
+        if (!!args.inputs && !args.inputs.every(n => isOutpoint(n))) {
+          return cbk([400, 'ExpectedValidOutpointsOfInputsToFundPsbt']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedAuthenticatedLndToFundPsbt']);
         }
@@ -121,6 +142,23 @@ module.exports = (args, cbk) => {
 
         if (!!args.outputs && !!args.psbt) {
           return cbk([400, 'ExpectedOnlyOutputsOrPsbtToFundPsbt']);
+        }
+
+        // Only the inputs that are in a PSBT are used when there is a PSBT
+        if (!!args.inputs && !!args.psbt) {
+          return cbk([400, 'ExpectedOnlyInputsOrPsbtToFundPsbt']);
+        }
+
+        const outputs = args.outputs || [];
+
+        // Outputs are sent as a map, which only has one amount for an address
+        if (hasDuplicates(outputs.map(n => n.address))) {
+          return cbk([400, 'UnexpectedDuplicateAddressToFundPsbt']);
+        }
+
+        // Tokens are sent as a string, where a fraction becomes another amount
+        if (!outputs.every(n => isTokens(n.tokens))) {
+          return cbk([400, 'ExpectedWholeNumberAmountsToFundPsbt']);
         }
 
         return cbk();

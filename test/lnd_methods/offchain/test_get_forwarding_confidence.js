@@ -52,6 +52,11 @@ const tests = [
     error: [400, 'ExpectedMillitokensToGetRoutingConfidence'],
   },
   {
+    args: makeArgs({mtokens: '1000.5000'}),
+    description: 'A valid amount is expected',
+    error: [400, 'ExpectedValidAmountToGetRoutingConfidence'],
+  },
+  {
     args: makeArgs({to: undefined}),
     description: 'A to destination is expected',
     error: [400, 'ExpectedToPublicKeyToGetRoutingConfidence'],

@@ -16,6 +16,11 @@ const tests = [
     error: 'ExpectedFeeMillitokensToMapRpcHopFromHop',
   },
   {
+    args: {fee_mtokens: '1', forward_mtokens: '9223372036854775808'},
+    description: 'A valid forward amount is expected',
+    error: 'ExpectedValidForwardAmountToMapRpcHopFromHop',
+  },
+  {
     args: {
       channel: '0x0x1',
       fee: 1,

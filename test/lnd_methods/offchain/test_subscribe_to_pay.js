@@ -72,6 +72,27 @@ const makeLnd = ({data, err, is_end}) => {
   };
 };
 
+// The amounts that are sent to LND are the error, to show them in the events
+const makeAmountsLnd = () => ({
+  router: {
+    sendPaymentV2: params => {
+      const emitter = new EventEmitter();
+
+      const err = {
+        amt: params.amt,
+        amt_msat: params.amt_msat,
+        fee_limit_msat: params.fee_limit_msat,
+        fee_limit_sat: params.fee_limit_sat,
+        max_shard_size_msat: params.max_shard_size_msat,
+      };
+
+      process.nextTick(() => emitter.emit('error', err));
+
+      return emitter;
+    },
+  },
+});
+
 const makeArgs = overrides => {
   const args = {
     destination: Buffer.alloc(33, 2).toString('hex'),
@@ -156,6 +177,16 @@ const tests = [
     error: 'ExpectedValidRoutesWhenSubscribingToPayment',
   },
   {
+    args: makeArgs({max_timeout_height: 1e6, mtokens: '1000.5000'}),
+    description: 'Amounts are checked before looking up the current height',
+    error: 'ExpectedValidAmountToPay',
+  },
+  {
+    args: makeArgs({max_path_mtokens: '1000.5000'}),
+    description: 'A valid max path amount is required',
+    error: 'ExpectedValidMaxPathAmountToPay',
+  },
+  {
     args: makeArgs({features: [{bit: 30}]}),
     description: 'Unsupported payment features are an error',
     expected: {
@@ -172,6 +203,34 @@ const tests = [
       events: [{
         event: 'error',
         data: [503, 'UnexpectedPaymentError', {err: 'err'}],
+      }],
+    },
+  },
+  {
+    args: makeArgs({
+      lnd: makeAmountsLnd(),
+      max_fee_mtokens: '2000',
+      max_path_mtokens: '3000',
+      mtokens: '1000',
+      tokens: undefined,
+    }),
+    description: 'Payment amounts are sent to LND',
+    expected: {
+      events: [{
+        event: 'error',
+        data: [
+          503,
+          'UnexpectedPaymentError',
+          {
+            err: {
+              amt: undefined,
+              amt_msat: '1000',
+              fee_limit_msat: '2000',
+              fee_limit_sat: undefined,
+              max_shard_size_msat: '3000',
+            },
+          },
+        ],
       }],
     },
   },

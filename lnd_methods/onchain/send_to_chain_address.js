@@ -1,7 +1,9 @@
 const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
+const {isChainFeeRate} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
+const {isOutpoint} = require('./../../lnd_requests');
 
 const defaultConfTarget = 6;
 const initialConfirmationCount = 0;
@@ -61,6 +63,23 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedChainAddressToSendTo']);
         }
 
+        if (!isChainFeeRate(args.fee_tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidFeeRateToSendFundsOnChain']);
+        }
+
+        // LND picks the inputs itself only when inputs are left out
+        if (args.inputs !== undefined && !isArray(args.inputs)) {
+          return cbk([400, 'ExpectedArrayOfInputsToSendFundsOnChain']);
+        }
+
+        if (!!args.inputs && !args.inputs.length) {
+          return cbk([400, 'ExpectedInputsToSpendToSendFundsOnChain']);
+        }
+
+        if (!!args.inputs && !args.inputs.every(n => isOutpoint(n))) {
+          return cbk([400, 'ExpectedOutpointsOfInputsToSendFundsOnChain']);
+        }
+
         if (!isLnd({method, type, lnd: args.lnd})) {
           return cbk([400, 'ExpectedLndForChainSendRequest']);
         }
@@ -88,6 +107,21 @@ module.exports = (args, cbk) => {
         return cbk();
       },
 
+      // Determine which inputs should be spent
+      outpoints: ['validate', ({}, cbk) => {
+        // Exit early when there are no specific UTXOs to spend
+        if (!args.inputs) {
+          return cbk();
+        }
+
+        const utxos = args.inputs.map(input => ({
+          output_index: input.transaction_vout,
+          txid_str: input.transaction_id,
+        }));
+
+        return cbk(null, utxos);
+      }],
+
       // Determine what the confirmations to confirm should be
       targetConf: ['validate', ({}, cbk) => {
         // Exit early when there is a chain fee rate specified
@@ -99,8 +133,9 @@ module.exports = (args, cbk) => {
       }],
 
       // Send coins
-      send: ['targetConf', ({targetConf}, cbk) => {
+      send: ['outpoints', 'targetConf', ({outpoints, targetConf}, cbk) => {
         return args.lnd.default.sendCoins({
+          outpoints,
           addr: args.address,
           amount: args.tokens || undefined,
           coin_selection_strategy: strategy(args.utxo_selection),

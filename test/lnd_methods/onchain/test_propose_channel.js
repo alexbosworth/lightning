@@ -76,6 +76,25 @@ const makeLnd = ({err, data}) => {
   return lnd;
 };
 
+// Proposing fails with the amounts that are sent to LND
+const makeAmountsLnd = () => {
+  return {
+    default: {
+      openChannel: args => {
+        const {amt} = args.funding_shim.chan_point_shim;
+        const emitter = new EventEmitter();
+
+        const amounts = [amt, args.local_funding_amount, args.push_sat];
+
+        process.nextTick(() => emitter.emit('error', amounts));
+
+        return emitter;
+      },
+    },
+    wallet: makeLnd({}).wallet,
+  };
+};
+
 const makeArgs = overrides => {
   const args = {
     capacity: 1e6,
@@ -125,6 +144,21 @@ const tests = [
     error: [400, 'ExpectedCapacityTokensToProposeChannelOpen'],
   },
   {
+    args: makeArgs({capacity: 1000000.5}),
+    description: 'Channel capacity is expected to be a whole number',
+    error: [400, 'ExpectedWholeNumberCapacityToProposeChanOpen'],
+  },
+  {
+    args: makeArgs({give_tokens: NaN}),
+    description: 'Tokens to give are expected to be a number',
+    error: [400, 'ExpectedWholeNumberGiveTokensToProposeChanOpen'],
+  },
+  {
+    args: makeArgs({give_tokens: 1000.5}),
+    description: 'Tokens to give are expected to be a whole number',
+    error: [400, 'ExpectedWholeNumberGiveTokensToProposeChanOpen'],
+  },
+  {
     args: makeArgs({id: undefined}),
     description: 'Pending channel id is required',
     error: [400, 'ExpectedPendingChannelIdToProposeChannelOpen'],
@@ -163,6 +197,15 @@ const tests = [
     args: makeArgs({lnd: makeLnd({err: 'err'})}),
     description: 'An error is encountered',
     error: [503, 'UnexpectedErrorProposingChannelToPeer'],
+  },
+  {
+    args: makeArgs({give_tokens: '2', lnd: makeAmountsLnd()}),
+    description: 'Amounts are sent unchanged',
+    error: [
+      503,
+      'UnexpectedErrorProposingChannelToPeer',
+      {err: ['1000000', '1000000', '2']},
+    ],
   },
   {
     args: makeArgs({}),

@@ -108,6 +108,65 @@ const tests = [
     error: [400, 'ExpectedAuthenticatedLndToOpenChannels'],
   },
   {
+    args: {
+      channels: [{
+        capacity: '1000000.50',
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeLnd({}),
+    },
+    description: 'Channel capacity must be valid',
+    error: [400, 'ExpectedValidCapacityToOpenChannels'],
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        give_tokens: '1000.5000',
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeLnd({}),
+    },
+    description: 'A gift amount must be valid',
+    error: [400, 'ExpectedValidGiveTokensToOpenChannels'],
+  },
+  {
+    args: {
+      channels: [{
+        base_fee_mtokens: '1000.5000',
+        capacity: 1,
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeLnd({}),
+    },
+    description: 'A base fee must be valid',
+    error: [400, 'ExpectedValidBaseFeesToOpenChannels'],
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        fee_rate: '250.12345678',
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeLnd({}),
+    },
+    description: 'A fee rate must be valid',
+    error: [400, 'ExpectedValidFeeRatesToOpenChannels'],
+  },
+  {
+    args: {
+      channels: [{
+        capacity: 1,
+        min_htlc_mtokens: '1000.5000',
+        partner_public_key: nodeKey1,
+      }],
+      lnd: makeLnd({}),
+    },
+    description: 'A minimum HTLC size must be valid',
+    error: [400, 'ExpectedValidMinHtlcsToOpenChannels'],
+  },
+  {
     args: {channels: makeChannels({}), lnd: makeLnd({error: 'err'})},
     description: 'Random error returns an error',
     error: [503, 'UnexpectedErrorOpeningChannels', {err: 'err'}],

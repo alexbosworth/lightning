@@ -1,9 +1,11 @@
 const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const defaultConfTarget = 6;
+const hasDuplicates = arr => new Set(arr).size !== arr.length;
 const {isArray} = Array;
 const method = 'estimateFee';
 const notFound = -1;
@@ -56,9 +58,19 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedSendToAddressInEstimateChainFee']);
         }
 
+        // Outputs are sent as a map, which only has one amount for an address
+        if (hasDuplicates(args.send_to.map(({address}) => address))) {
+          return cbk([400, 'UnexpectedDuplicateAddressInEstimateChainFee']);
+        }
+
         // Confirm send_to array has tokens
         if (args.send_to.findIndex(({tokens}) => !tokens) !== notFound) {
           return cbk([400, 'ExpectedSendToTokensInEstimateChainFee']);
+        }
+
+        // Confirm send_to array has valid tokens
+        if (!args.send_to.every(({tokens}) => isAmount(tokens))) {
+          return cbk([400, 'ExpectedValidSendToTokensInEstimateChainFee']);
         }
 
         return cbk();

@@ -30,6 +30,16 @@ const tests = [
     error: [400, 'ExpectedEitherFeeRateOrTargetNotBothToBumpFee'],
   },
   {
+    args: makeArgs({fee_tokens_per_vbyte: 0.5}),
+    description: 'A fee rate below one is not supported',
+    error: [400, 'ExpectedValidFeeRateToRequestChainFeeIncrease'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A string of a fee rate is expected to be a whole number',
+    error: [400, 'ExpectedValidFeeRateToRequestChainFeeIncrease'],
+  },
+  {
     args: makeArgs({lnd: undefined}),
     description: 'An LND object is required',
     error: [400, 'ExpectedLndToRequestChainFeeIncrease'],

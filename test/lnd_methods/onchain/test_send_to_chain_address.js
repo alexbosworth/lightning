@@ -4,6 +4,8 @@ const test = require('node:test');
 
 const {sendToChainAddress} = require('./../../../lnd_methods');
 
+const txId = Buffer.alloc(32).toString('hex');
+
 const makeArgs = overrides => {
   const args = {
     address: 'address',
@@ -41,6 +43,67 @@ const tests = [
     args: makeArgs({address: undefined}),
     description: 'Expected address to send to chain address',
     error: [400, 'ExpectedChainAddressToSendTo'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: 0.5}),
+    description: 'A fee rate below one is not supported',
+    error: [400, 'ExpectedValidFeeRateToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({fee_tokens_per_vbyte: '12.345678901'}),
+    description: 'A string of a fee rate is expected to be a whole number',
+    error: [400, 'ExpectedValidFeeRateToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({inputs: 'inputs'}),
+    description: 'Inputs to spend are expected in an array',
+    error: [400, 'ExpectedArrayOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({inputs: false}),
+    description: 'False inputs do not mean that there are no inputs',
+    error: [400, 'ExpectedArrayOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({inputs: ''}),
+    description: 'Empty inputs do not mean that there are no inputs',
+    error: [400, 'ExpectedArrayOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({inputs: []}),
+    description: 'Inputs to spend are expected when they are specified',
+    error: [400, 'ExpectedInputsToSpendToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({inputs: [{transaction_id: txId}]}),
+    description: 'Inputs to spend are expected to have an output index',
+    error: [400, 'ExpectedOutpointsOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: 4294967296}],
+    }),
+    description: 'An output index is expected to fit in the LND request',
+    error: [400, 'ExpectedOutpointsOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: -1}],
+    }),
+    description: 'An output index is expected to not be negative',
+    error: [400, 'ExpectedOutpointsOfInputsToSendFundsOnChain'],
+  },
+  {
+    args: makeArgs({
+      inputs: [{transaction_id: txId, transaction_vout: 4294967295}],
+      lnd: {default: {sendCoins: (req, cbk) => cbk(req.outpoints)}},
+    }),
+    description: 'Inputs to spend are passed to LND',
+    error: [
+      500,
+      'UnexpectedSendCoinsError',
+      {err: [{output_index: 4294967295, txid_str: txId}]},
+    ],
   },
   {
     args: makeArgs({lnd: undefined}),

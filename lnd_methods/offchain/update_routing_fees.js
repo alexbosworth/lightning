@@ -2,6 +2,7 @@ const asyncAuto = require('async/auto');
 const asyncify = require('async/asyncify');
 const {returnResult} = require('asyncjs-util');
 
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 const {rpcFailedPolicyAsFail} = require('./../../lnd_responses');
 
@@ -11,9 +12,11 @@ const defaultRate = 1;
 const feeRatio = 1e6;
 const {floor} = Math;
 const {isArray} = Array;
+const isInt32 = n => (n | 0) === trunc(n);
 const method = 'updateChannelPolicy';
 const surcharge = discount => discount === undefined ? undefined : -discount;
 const tokensAsMtokens = tokens => (BigInt(tokens) * BigInt(1e3)).toString();
+const {trunc} = Math;
 const type = 'default';
 
 /** Update routing fees on a single channel or on all channels
@@ -69,6 +72,14 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedLndForRoutingFeesUpdate']);
         }
 
+        if (!isAmount(args.max_htlc_mtokens)) {
+          return cbk([400, 'ExpectedValidMaxHtlcForRoutingFeesUpdate']);
+        }
+
+        if (!isAmount(args.min_htlc_mtokens)) {
+          return cbk([400, 'ExpectedValidMinHtlcForRoutingFeesUpdate']);
+        }
+
         const isGlobal = !args.transaction_id && !args.transaction_vout;
 
         if (args.transaction_vout !== undefined && !args.transaction_id) {
@@ -83,16 +94,31 @@ module.exports = (args, cbk) => {
       },
 
       // Determine what base fee rate to use
-      baseFeeMillitokens: ['validate', ({}, cbk) => {
+      baseFeeMillitokens: ['validate', asyncify(({}) => {
+        // Exit early when the base fee is already in millitokens
         if (!!args.base_fee_mtokens) {
-          return cbk(null, args.base_fee_mtokens);
+          return args.base_fee_mtokens;
         }
 
+        // Exit early when there is no base fee to use
         if (args.base_fee_tokens === undefined) {
-          return cbk(null, tokensAsMtokens(defaultBaseFee));
+          return tokensAsMtokens(defaultBaseFee);
         }
 
-        return cbk(null, tokensAsMtokens(args.base_fee_tokens));
+        try {
+          return tokensAsMtokens(args.base_fee_tokens);
+        } catch (err) {
+          throw [400, 'ExpectedValidBaseFeeForRoutingFeesUpdate'];
+        }
+      })],
+
+      // Check the base fee
+      checkBaseFee: ['baseFeeMillitokens', ({baseFeeMillitokens}, cbk) => {
+        if (!isAmount(baseFeeMillitokens)) {
+          return cbk([400, 'ExpectedValidBaseFeeForRoutingFeesUpdate']);
+        }
+
+        return cbk();
       }],
 
       // Determine the inbound fee discount policy
@@ -106,15 +132,29 @@ module.exports = (args, cbk) => {
         }
 
         // Convert discounts into the surcharges format
+        const inboundBaseFee = surcharge(inboundBase);
+        const inboundFeeRate = surcharge(inboundRate);
+
+        // A base fee over an int32 would turn into another base fee when sent
+        if (inboundBaseFee !== undefined && !isInt32(inboundBaseFee)) {
+          return cbk([400, 'ExpectedValidInboundBaseForRoutingFeesUpdate']);
+        }
+
+        // A fee rate over an int32 would turn into another fee rate when sent
+        if (inboundFeeRate !== undefined && !isInt32(inboundFeeRate)) {
+          return cbk([400, 'ExpectedValidInboundRateForRoutingFeesUpdate']);
+        }
+
         return cbk(null, {
-          base_fee_msat: surcharge(inboundBase),
-          fee_rate_ppm: surcharge(inboundRate)
+          base_fee_msat: inboundBaseFee,
+          fee_rate_ppm: inboundFeeRate,
         });
       }],
 
       // Set the routing fee policy
       updateFees: [
         'baseFeeMillitokens',
+        'checkBaseFee',
         'inboundFee',
         ({baseFeeMillitokens, inboundFee}, cbk) =>
       {

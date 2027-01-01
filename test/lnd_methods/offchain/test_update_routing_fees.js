@@ -86,6 +86,56 @@ const tests = [
     error: [400, 'UnexpectedTxOutputIndexForGlobalFeeUpdate'],
   },
   {
+    args: makeArgs({max_htlc_mtokens: '1000.5000'}),
+    description: 'A valid maximum HTLC size is required',
+    error: [400, 'ExpectedValidMaxHtlcForRoutingFeesUpdate'],
+  },
+  {
+    args: makeArgs({min_htlc_mtokens: '1000.5000'}),
+    description: 'A valid minimum HTLC size is required',
+    error: [400, 'ExpectedValidMinHtlcForRoutingFeesUpdate'],
+  },
+  {
+    args: makeArgs({
+      base_fee_mtokens: '1000.5000',
+      base_fee_tokens: undefined,
+    }),
+    description: 'A valid base fee is required',
+    error: [400, 'ExpectedValidBaseFeeForRoutingFeesUpdate'],
+  },
+  {
+    args: makeArgs({base_fee_tokens: 1.5}),
+    description: 'A whole number of base fee tokens is required',
+    error: [400, 'ExpectedValidBaseFeeForRoutingFeesUpdate'],
+  },
+  {
+    args: makeArgs({inbound_base_discount_mtokens: '3000000000'}),
+    description: 'An inbound discount is expected to fit in the LND request',
+    error: [400, 'ExpectedValidInboundBaseForRoutingFeesUpdate'],
+  },
+  {
+    args: makeArgs({inbound_rate_discount: 4294967297}),
+    description: 'A rate discount is expected to fit in the LND request',
+    error: [400, 'ExpectedValidInboundRateForRoutingFeesUpdate'],
+  },
+  {
+    args: {
+      inbound_base_discount_mtokens: '2147483648',
+      inbound_rate_discount: 2147483647,
+      lnd: {
+        default: {
+          updateChannelPolicy: (args, cbk) => cbk(args.inbound_fee),
+        },
+      },
+    },
+    description: 'Inbound discounts are sent as negative surcharges',
+    error: [
+      503,
+      'UnexpectedErrorUpdatingRoutingFees',
+      {err: {base_fee_msat: -2147483648, fee_rate_ppm: -2147483647}},
+    ],
+  },
+  {
     args: {lnd: makeLnd({err: 'err'})},
     description: 'Errors are returned',
     error: [503, 'UnexpectedErrorUpdatingRoutingFees', {err: 'err'}],

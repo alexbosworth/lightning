@@ -2,7 +2,10 @@ const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 
 const {addPeer} = require('./../peers');
+const {isAmount} = require('./../../bolt00');
+const {isChainFeeRate} = require('./../../lnd_requests');
 const {isLnd} = require('./../../lnd_requests');
+const {isOutpoint} = require('./../../lnd_requests');
 
 const anchors = 'ANCHORS';
 const defaultChainFeeConfTarget = 6;
@@ -98,12 +101,41 @@ module.exports = (args, cbk) => {
           return cbk([400, 'ExpectedLargerChannelSizeForChannelOpen']);
         }
 
-        if (!!args.inputs && !isArray(args.inputs)) {
+        if (args.inputs !== undefined && !isArray(args.inputs)) {
           return cbk([400, 'ExpectedArrayOfTransactionOutpointsAsInputs']);
+        }
+
+        // LND picks the inputs itself only when inputs are left out
+        if (!!args.inputs && !args.inputs.length) {
+          return cbk([400, 'ExpectedInputsToSpendForChannelOpen']);
+        }
+
+        if (!!args.inputs && !args.inputs.every(n => isOutpoint(n))) {
+          return cbk([400, 'ExpectedValidOutpointsAsInputsForChannelOpen']);
         }
 
         if (!args.partner_public_key) {
           return cbk([400, 'ExpectedPartnerPublicKeyForChannelOpen']);
+        }
+
+        if (!isAmount(args.give_tokens) || !isAmount(args.local_tokens)) {
+          return cbk([400, 'ExpectedValidTokensForChannelOpen']);
+        }
+
+        if (!isAmount(args.base_fee_mtokens)) {
+          return cbk([400, 'ExpectedValidBaseFeeForChannelOpen']);
+        }
+
+        if (!isChainFeeRate(args.chain_fee_tokens_per_vbyte)) {
+          return cbk([400, 'ExpectedValidChainFeeRateForChannelOpen']);
+        }
+
+        if (!isAmount(args.fee_rate)) {
+          return cbk([400, 'ExpectedValidFeeRateForChannelOpen']);
+        }
+
+        if (!isAmount(args.min_htlc_mtokens)) {
+          return cbk([400, 'ExpectedValidMinHtlcForChannelOpen']);
         }
 
         return cbk();

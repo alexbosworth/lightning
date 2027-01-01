@@ -2,6 +2,7 @@ const asyncAuto = require('async/auto');
 const {returnResult} = require('asyncjs-util');
 const {status} = require('@grpc/grpc-js');
 
+const {isAmount} = require('./../../bolt00');
 const {isLnd} = require('./../../lnd_requests');
 
 const {ceil} = Math;
@@ -44,6 +45,10 @@ module.exports = ({from, lnd, mtokens, to}, cbk) => {
 
         if (!mtokens) {
           return cbk([400, 'ExpectedMillitokensToGetRoutingConfidence']);
+        }
+
+        if (!isAmount(mtokens)) {
+          return cbk([400, 'ExpectedValidAmountToGetRoutingConfidence']);
         }
 
         if (!to) {

@@ -113,6 +113,42 @@ const tests = [
     args: {
       lnd: {
         default: {deletePayment, getInfo},
+        router: {sendToRouteV2: ({}, cbk) => cbk(null, {})},
+      },
+      routes: [{
+        fee: 1,
+        fee_mtokens: '1000',
+        hops: [{
+          channel: '1x1x1',
+          fee: 1,
+          fee_mtokens: '1000',
+          forward: 1,
+          forward_mtokens: '1000',
+          public_key: Buffer.alloc(33).toString('hex'),
+          timeout: 100,
+        }],
+        mtokens: '1000.5000',
+        timeout: 100,
+        tokens: 1,
+      }],
+    },
+    description: 'A valid route amount is expected',
+    error: [
+      400,
+      'ExpectedValidRouteToPayViaRoutes',
+      {
+        failures: [[
+          400,
+          'ExpectedValidRouteToPayViaRoutes',
+          {err: new Error('ExpectedValidAmountToMapRouteToRpcRoute')},
+        ]],
+      },
+    ],
+  },
+  {
+    args: {
+      lnd: {
+        default: {deletePayment, getInfo},
         router: {sendToRouteV2: ({}, cbk) => cbk('err')},
       },
       routes: [{

@@ -44,6 +44,11 @@ const tests = [
     },
   },
   {
+    args: {method: 'createOffer'},
+    description: 'Creating an offer is an invoices method',
+    expected: {uris: ['/invoicesrpc.Invoices/CreateOffer']},
+  },
+  {
     args: {method: 'deleteForwardingReputations'},
     description: 'Resetting forwarding reputations is a router method',
     expected: {uris: ['/routerrpc.Router/ResetMissionControl']},

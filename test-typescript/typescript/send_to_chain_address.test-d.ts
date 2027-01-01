@@ -12,6 +12,7 @@ const wss = [new WebSocketServer()];
 const log = console.log;
 const description = 'description';
 const fee_tokens_per_vbyte = 1;
+const inputs = [{transaction_id: 'id', transaction_vout: 0}];
 const target_confirmations = 1;
 const utxo_confirmations = 1;
 
@@ -22,6 +23,7 @@ const argsWithOptional = {
   ...argsWithWss,
   description,
   fee_tokens_per_vbyte,
+  inputs,
   target_confirmations,
   utxo_confirmations,
 };

@@ -111,11 +111,14 @@ const makeLnd = args => {
       sendPaymentV2: params => {
         const data = args.data || makePaymentData({});
         const emitter = new EventEmitter();
+        const incoming = params.last_hop_pubkey;
         const outgoingIds = JSON.stringify(params.outgoing_chan_ids);
         const sentAmount = {amt: params.amt, amt_msat: params.amt_msat};
 
         if (!!args.outgoing && outgoingIds !== JSON.stringify(args.outgoing)) {
           process.nextTick(() => emitter.emit('error', 'UnexpectedOutIds'));
+        } else if (!!args.incoming && !isSame(incoming, args.incoming)) {
+          process.nextTick(() => emitter.emit('error', 'UnexpectedLastHop'));
         } else if (!!args.amount && !isSame(sentAmount, args.amount)) {
           process.nextTick(() => emitter.emit('error', 'UnexpectedAmount'));
         } else if (!!args.is_end) {
@@ -223,6 +226,11 @@ const tests = [
     error: [400, 'ExpectedAuthenticatedLndWithRouterToTestPayable'],
   },
   {
+    args: makeArgs({mtokens: '1000.5000', tokens: undefined}),
+    description: 'A valid amount is required',
+    error: [400, 'ExpectedValidAmountToPay'],
+  },
+  {
     args: makeArgs({
       lnd: {
         chain: {
@@ -262,6 +270,11 @@ const tests = [
   {
     args: makeArgs({}),
     description: 'A payment attempt times out',
+    expected: {is_payable: false},
+  },
+  {
+    args: makeArgs({lnd: makeLnd({incoming: Buffer.alloc(33)})}),
+    description: 'The incoming peer is sent as the last hop',
     expected: {is_payable: false},
   },
   {

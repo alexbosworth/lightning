@@ -587,6 +587,35 @@ const tests = [
   {
     args: {
       destination: Buffer.alloc(33).toString('hex'),
+      lnd: {router: {sendToRouteV2: ({}, cbk) => cbk()}},
+      mtokens: '1000.5000',
+    },
+    description: 'A valid amount is required to subscribe to a probe',
+    error: 'ExpectedValidAmountToSubscribeToProbe',
+  },
+  {
+    args: {
+      destination: Buffer.alloc(33).toString('hex'),
+      lnd: {router: {sendToRouteV2: ({}, cbk) => cbk()}},
+      max_fee_mtokens: '1000.5000',
+      tokens: 1,
+    },
+    description: 'A valid max fee is required to subscribe to a probe',
+    error: 'ExpectedValidMaxFeeToSubscribeToProbe',
+  },
+  {
+    args: {
+      destination: Buffer.alloc(33).toString('hex'),
+      lnd: {router: {sendToRouteV2: ({}, cbk) => cbk()}},
+      tokens: 1,
+      total_mtokens: '1000.5000',
+    },
+    description: 'A valid total is required to subscribe to a probe',
+    error: 'ExpectedValidTotalAmountToSubscribeToProbe',
+  },
+  {
+    args: {
+      destination: Buffer.alloc(33).toString('hex'),
       ignore: [{from_public_key: 'from', to_public_key: 'to'}],
       lnd: makeLnd({}),
       probe_timeout_ms: 1,

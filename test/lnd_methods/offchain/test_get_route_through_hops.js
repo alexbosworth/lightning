@@ -56,6 +56,11 @@ const makeLnd = ({}) => {
   };
 };
 
+// The amount that is sent to LND is the error, to show it in the result
+const makeAmountLnd = () => ({
+  router: {buildRoute: (args, cbk) => cbk(args.amt_msat)},
+});
+
 const tests = [
   {
     args: {},
@@ -81,6 +86,26 @@ const tests = [
     args: {lnd: {router: {}}, mtokens: '1', tokens: 1},
     description: 'Specifying both mtokens and tokens is not supported',
     error: [400, 'ExpectedEitherMtokensOrTokensNotBoth'],
+  },
+  {
+    args: {lnd: makeLnd({}), mtokens: '1000.5000', public_keys: ['a']},
+    description: 'A valid amount is required',
+    error: [400, 'ExpectedValidAmountToGetRouteThroughHops'],
+  },
+  {
+    args: {lnd: makeLnd({}), public_keys: ['a'], tokens: 1.5},
+    description: 'A whole number of tokens is required',
+    error: [400, 'ExpectedValidAmountToGetRouteThroughHops'],
+  },
+  {
+    args: {lnd: makeAmountLnd(), public_keys: ['a'], tokens: 1},
+    description: 'Tokens are sent as millitokens',
+    error: [503, 'UnexpectedErrorGettingRouteForHops', {err: '1000'}],
+  },
+  {
+    args: {lnd: makeAmountLnd(), public_keys: ['a']},
+    description: 'A default amount is sent when there is no amount',
+    error: [503, 'UnexpectedErrorGettingRouteForHops', {err: '1000000'}],
   },
   {
     args: {

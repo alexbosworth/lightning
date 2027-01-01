@@ -47,6 +47,29 @@ const tests = [
     error: [400, 'ExpectedLndToRequestChainFeeIncrease'],
   },
   {
+    args: makeArgs({max_fee: '1000000.50'}),
+    description: 'A string of a max fee is expected to be a whole number',
+    error: [400, 'ExpectedValidMaxFeeToRequestChainFeeIncrease'],
+  },
+  {
+    args: makeArgs({max_fee: 0}),
+    description: 'A max fee of zero is not a maximum in LND',
+    error: [400, 'ExpectedHigherMaxFeeToRequestChainFeeIncrease'],
+  },
+  {
+    args: makeArgs({max_fee: 0.5}),
+    description: 'A max fee is expected to not get rounded down to zero',
+    error: [400, 'ExpectedHigherMaxFeeToRequestChainFeeIncrease'],
+  },
+  {
+    args: makeArgs({
+      lnd: {wallet: {bumpFee: ({budget}, cbk) => cbk({budget})}},
+      max_fee: 1,
+    }),
+    description: 'The lowest max fee is sent',
+    error: [503, 'UnexpectedErrorRequestingBatchIncrease', {err: {budget: 1}}],
+  },
+  {
     args: makeArgs({transaction_id: undefined}),
     description: 'A transaction id is required',
     error: [400, 'ExpectedTransactionIdToRequestChainFeeIncrease'],
@@ -73,6 +96,18 @@ const tests = [
     args: makeArgs({lnd: {wallet: {bumpFee: ({}, cbk) => cbk('err')}}}),
     description: 'Errors are passed back',
     error: [503, 'UnexpectedErrorRequestingBatchIncrease', {err: 'err'}],
+  },
+  {
+    args: makeArgs({
+      lnd: {wallet: {bumpFee: ({budget}, cbk) => cbk({budget})}},
+      max_fee: '1000000',
+    }),
+    description: 'The max fee is sent unchanged',
+    error: [
+      503,
+      'UnexpectedErrorRequestingBatchIncrease',
+      {err: {budget: '1000000'}},
+    ],
   },
   {
     args: makeArgs({lnd: {wallet: {bumpFee: ({}, cbk) => cbk()}}}),

@@ -1,3 +1,4 @@
+const {isAmount} = require('./../bolt00');
 const rpcHopFromHop = require('./rpc_hop_from_hop');
 
 const isNumber = n => !isNaN(n);
@@ -74,6 +75,14 @@ module.exports = args => {
 
   if (!isNumber(args.tokens)) {
     throw new Error('ExpectedTokensNumberToMapRouteToRpcRoute');
+  }
+
+  if (!isAmount(args.mtokens)) {
+    throw new Error('ExpectedValidAmountToMapRouteToRpcRoute');
+  }
+
+  if (!isAmount(args.total_mtokens)) {
+    throw new Error('ExpectedValidTotalAmountToMapRouteToRpcRoute');
   }
 
   const hops = args.hops.map(hop => rpcHopFromHop(hop));
